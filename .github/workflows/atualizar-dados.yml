@@ -44,7 +44,7 @@ jobs:
             echo "::error::Segredo GOOGLE_SERVICE_ACCOUNT_JSON não configurado. Veja o README."
             exit 1
           fi
-          python scripts/atualizar_dados.py ${PLANILHA_ID:+--planilha "$PLANILHA_ID"}
+          python scripts/atualizar_dados.py
 
       - name: Commit se houver mudança
         run: |

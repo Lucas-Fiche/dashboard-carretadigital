@@ -597,8 +597,8 @@ def gerar_conferencia(linhas, locais, avisos, ignoradas, atualizado) -> str:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--arquivo", type=Path, help="planilha exportada (.xlsx ou .csv da aba)")
-    ap.add_argument("--planilha", default=os.environ.get("PLANILHA_ID", PLANILHA_PADRAO), help="ID da planilha no Google Sheets")
-    ap.add_argument("--aba", default=os.environ.get("PLANILHA_ABA", ABA_PADRAO))
+    ap.add_argument("--planilha", default=os.environ.get("PLANILHA_ID") or PLANILHA_PADRAO, help="ID da planilha no Google Sheets")
+    ap.add_argument("--aba", default=os.environ.get("PLANILHA_ABA") or ABA_PADRAO)
     ap.add_argument("--saida", type=Path, default=RAIZ / "data" / "dados.json")
     ap.add_argument("--conferencia", type=Path, default=RAIZ / "docs" / "CONFERENCIA_DE_DADOS.md")
     a = ap.parse_args()
