@@ -1,0 +1,801 @@
+/* Carreta Digital — Painel de resultados
+ * Lê data/dados.json (gerado por scripts/atualizar_dados.py, só contagens)
+ * e monta filtros, indicadores, mapa e gráficos (Apache ECharts).
+ */
+(() => {
+  'use strict';
+
+  // ------------------------------------------------------------------ paleta
+  // Categórica validada (contraste ≥ 3:1 e separação para daltonismo):
+  const COR_ANO = ['#5738e8', '#00a0a0', '#d9650b', '#d63384', '#7a8a00'];
+  const C = {
+    roxo: '#5738e8', roxoEscuro: '#322575', lavanda: '#8b8cd6',
+    tinta: '#1d191e', tinta2: '#5c5870', grade: '#ece9f5', eixo: '#c9c5da',
+    pnr: '#a7a3ba', ni: '#d6d3e2', semDado: '#f1eff8', bordaUf: '#d0cbe3',
+  };
+  const RAMPA = ['#e4dffc', '#c3b8f7', '#9e8cf1', '#7a62ec', '#5738e8', '#3f27b4', '#322575'];
+  const RAMPA_ORDINAL = ['#b4a7f5', '#9683f0', '#7a62ec', '#5738e8', '#4630c4', '#322575'];
+  const NI = 'Não informado';
+  const PNR = 'Prefiro não responder';
+  const FONTE = 'Montserrat, system-ui, -apple-system, "Segoe UI", sans-serif';
+
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const MESES_L = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const CURSO_CURTO = {
+    'Montagem e Configuração de Computadores de Alto Desempenho (PC GAMER)': 'PC Gamer (montagem e configuração)',
+  };
+
+  const fmt = (n) => Number(n).toLocaleString('pt-BR');
+  const pct = (a, b) => {
+    if (!b) return '—';
+    const v = 100 * a / b;
+    return a > 0 && v < 0.1 ? '<0,1%' : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+  };
+  const rotMes = (m) => { const [y, mm] = m.split('-'); return `${MESES[+mm - 1]}/${y.slice(2)}`; };
+  const rotMesLongo = (m) => { const [y, mm] = m.split('-'); return `${MESES_L[+mm - 1]} de ${y}`; };
+  const dataBR = (iso) => iso.split('-').reverse().join('/');
+  const curto = (c) => CURSO_CURTO[c] || c;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const toque = window.matchMedia('(pointer: coarse)').matches;
+  const estreito = () => window.innerWidth < 760;
+
+  let D = null;              // dados
+  const st = {               // estado dos filtros
+    ini: 0, fim: 0, rec: '', regiao: '', uf: '', mun: '', ra: '', curso: '',
+    df: 'brasilia', evol: 'mensal', corte: null,
+  };
+  const graficos = {};
+  const tabelas = {};
+  let animando = null;
+
+  // ------------------------------------------------------------------ início
+  Promise.all([
+    fetch('data/dados.json', { cache: 'no-cache' }).then((r) => r.json()),
+    fetch('assets/geo/br-uf.json').then((r) => r.json()),
+  ]).then(([dados, geo]) => {
+    D = dados;
+    echarts.registerMap('BR', geo);
+    prepararDados();
+    lerURL();
+    montarFiltros();
+    montarGraficos();
+    ligarEventos();
+    atualizar();
+  }).catch((e) => {
+    console.error(e);
+    $('#atualizado').textContent = 'Não foi possível carregar os dados';
+  });
+
+  function prepararDados() {
+    D.locais.forEach((l, i) => { l.i = i; l.munKey = `${l.uf}|${l.municipio}`; });
+    st.fim = D.meses.length - 1;
+    // data ISO de cada célula (início e fim)
+    D.celulas.forEach((c) => {
+      const m = D.meses[c[0]];
+      c.dIni = `${m}-${String(c[5]).padStart(2, '0')}`;
+      c.dFim = `${m}-${String(c[6]).padStart(2, '0')}`;
+    });
+    const at = new Date(D.meta.atualizado_em);
+    $('#atualizado').textContent = `Atualizado em ${at.toLocaleDateString('pt-BR')}`;
+    $('#notaUnicos').textContent = fmt(D.meta.estudantes_unicos);
+    $('#notaFonte').textContent = D.meta.fonte;
+  }
+
+  // ------------------------------------------------------------------ URL
+  function lerURL() {
+    const p = new URLSearchParams(location.search);
+    const mi = D.meses.indexOf(p.get('de')); if (mi >= 0) st.ini = mi;
+    const mf = D.meses.indexOf(p.get('ate')); if (mf >= 0) st.fim = mf;
+    const ano = D.recortes.indexOf(p.get('ano')); if (ano >= 0) st.rec = String(ano);
+    ['regiao', 'uf', 'mun', 'ra'].forEach((k) => { if (p.get(k)) st[k] = p.get(k); });
+    const cu = D.cursos.indexOf(p.get('curso')); if (cu >= 0) st.curso = String(cu);
+    if (p.get('df') === 'ra') st.df = 'ra';
+  }
+  function gravarURL() {
+    const p = new URLSearchParams();
+    if (st.ini !== 0) p.set('de', D.meses[st.ini]);
+    if (st.fim !== D.meses.length - 1) p.set('ate', D.meses[st.fim]);
+    if (st.rec !== '') p.set('ano', D.recortes[+st.rec]);
+    ['regiao', 'uf', 'mun', 'ra'].forEach((k) => { if (st[k]) p.set(k, st[k]); });
+    if (st.curso !== '') p.set('curso', D.cursos[+st.curso]);
+    if (st.df === 'ra') p.set('df', 'ra');
+    const q = p.toString();
+    history.replaceState(null, '', q ? `?${q}` : location.pathname);
+  }
+
+  // ------------------------------------------------------------------ filtros
+  function opcoes(sel, lista, valor, todos) {
+    sel.innerHTML = `<option value="">${todos}</option>` +
+      lista.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(valor) ? ' selected' : ''}>${esc(t)}</option>`).join('');
+    sel.classList.toggle('ativo', valor !== '' && valor != null);
+  }
+
+  function montarFiltros() {
+    const presets = [['tudo', 'Tudo']]
+      .concat(D.recortes.filter((r) => r !== NI).map((r) => [`rec:${D.recortes.indexOf(r)}`, r]))
+      .concat([['12m', 'Últimos 12 meses']]);
+    $('#presets').innerHTML = presets.map(([k, t]) => `<button class="chip" data-preset="${k}" aria-pressed="false">${esc(t)}</button>`).join('');
+    atualizarOpcoes();
+  }
+
+  function atualizarOpcoes() {
+    const meses = D.meses.map((m, i) => [i, rotMes(m)]);
+    $('#fMesIni').innerHTML = meses.map(([i, t]) => `<option value="${i}"${i === st.ini ? ' selected' : ''}>${t}</option>`).join('');
+    $('#fMesFim').innerHTML = meses.map(([i, t]) => `<option value="${i}"${i === st.fim ? ' selected' : ''}>${t}</option>`).join('');
+    const periodoMudou = st.ini !== 0 || st.fim !== D.meses.length - 1;
+    $('#fMesIni').classList.toggle('ativo', periodoMudou);
+    $('#fMesFim').classList.toggle('ativo', periodoMudou);
+
+    const L = D.locais;
+    const regioes = [...new Set(L.map((l) => l.regiao))].sort();
+    opcoes($('#fRegiao'), regioes.map((r) => [r, r]), st.regiao, 'Todas');
+
+    const ufs = [...new Map(L.filter((l) => !st.regiao || l.regiao === st.regiao).map((l) => [l.uf, l.estado])).entries()]
+      .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+    opcoes($('#fUf'), ufs, st.uf, 'Todos');
+
+    const muns = [...new Map(L.filter((l) => (!st.regiao || l.regiao === st.regiao) && (!st.uf || l.uf === st.uf))
+      .map((l) => [l.munKey, `${l.municipio} (${l.uf})`])).entries()]
+      .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+    opcoes($('#fMunicipio'), muns, st.mun, 'Todos');
+
+    const mostraRa = st.uf === 'DF' || st.mun === 'DF|Brasília' || !!st.ra;
+    $('#campoRa').hidden = !mostraRa;
+    const ras = [...new Set(L.filter((l) => l.uf === 'DF' && l.ra).map((l) => l.ra))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    opcoes($('#fRa'), ras.map((r) => [r, r]), st.ra, 'Todas');
+
+    opcoes($('#fCurso'), D.cursos.map((c, i) => [i, curto(c)]), st.curso, 'Todos');
+
+    // atalhos
+    const ult = D.meses.length - 1;
+    $$('#presets .chip').forEach((b) => {
+      const k = b.dataset.preset;
+      let on = false;
+      if (k === 'tudo') on = st.rec === '' && st.ini === 0 && st.fim === ult;
+      else if (k === '12m') on = st.rec === '' && st.fim === ult && st.ini === Math.max(0, ult - 11);
+      else on = st.rec === k.split(':')[1];
+      b.setAttribute('aria-pressed', on);
+    });
+
+    // contador e resumo (celular)
+    const ativos = [st.rec !== '' || periodoMudou, st.regiao, st.uf, st.mun, st.ra, st.curso !== ''].filter(Boolean).length;
+    $('#contFiltros').hidden = !ativos;
+    $('#contFiltros').textContent = ativos;
+    $('#resumoFiltros').textContent = resumoFiltros();
+  }
+
+  function resumoFiltros() {
+    const partes = [];
+    partes.push(st.rec !== '' ? `${D.recortes[+st.rec]} de execução` : `${rotMes(D.meses[st.ini])} a ${rotMes(D.meses[st.fim])}`);
+    if (st.mun) partes.push(st.mun.split('|').reverse().join(' – '));
+    else if (st.uf) partes.push(st.uf);
+    else if (st.regiao) partes.push(st.regiao);
+    if (st.ra) partes.push(`RA ${st.ra}`);
+    if (st.curso !== '') partes.push(curto(D.cursos[+st.curso]));
+    return partes.join(' · ');
+  }
+
+  function aplicarPreset(k) {
+    const ult = D.meses.length - 1;
+    if (k === 'tudo') { st.rec = ''; st.ini = 0; st.fim = ult; }
+    else if (k === '12m') { st.rec = ''; st.fim = ult; st.ini = Math.max(0, ult - 11); }
+    else {
+      const r = +k.split(':')[1];
+      const ms = D.celulas.filter((c) => c[3] === r).map((c) => c[0]);
+      st.rec = String(r); st.ini = Math.min(...ms); st.fim = Math.max(...ms);
+    }
+  }
+
+  function limparFiltros() {
+    Object.assign(st, { ini: 0, fim: D.meses.length - 1, rec: '', regiao: '', uf: '', mun: '', ra: '', curso: '' });
+  }
+
+  function definir(campo, valor) {
+    st[campo] = valor;
+    // coerência da hierarquia
+    if (campo === 'regiao') { st.uf = ''; st.mun = ''; st.ra = ''; }
+    if (campo === 'uf') {
+      st.mun = ''; st.ra = '';
+      const l = D.locais.find((x) => x.uf === valor); if (l) st.regiao = l.regiao;
+    }
+    if (campo === 'mun') {
+      st.ra = '';
+      const l = D.locais.find((x) => x.munKey === valor); if (l) { st.uf = l.uf; st.regiao = l.regiao; }
+    }
+    if (campo === 'ra' && valor) { st.uf = 'DF'; st.mun = 'DF|Brasília'; st.regiao = 'Centro-Oeste'; }
+    atualizar();
+  }
+
+  // ------------------------------------------------------------------ filtragem
+  function passa(c, ate) {
+    if (c[0] < st.ini || c[0] > (ate != null ? ate : st.fim)) return false;
+    if (st.rec !== '' && c[3] !== +st.rec) return false;
+    if (st.curso !== '' && c[2] !== +st.curso) return false;
+    const l = D.locais[c[1]];
+    if (st.regiao && l.regiao !== st.regiao) return false;
+    if (st.uf && l.uf !== st.uf) return false;
+    if (st.mun && l.munKey !== st.mun) return false;
+    if (st.ra && l.ra !== st.ra) return false;
+    return true;
+  }
+
+  function somaPor(chaveFn, cels) {
+    const m = new Map();
+    cels.forEach((c) => { const k = chaveFn(c); m.set(k, (m.get(k) || 0) + c[4]); });
+    return m;
+  }
+
+  function demografia(dim, mask) {
+    const vals = D.dimensoes[dim];
+    const tot = new Array(vals.length).fill(0);
+    D.demografia[dim].forEach(([ci, v, n]) => { if (mask[ci]) tot[v] += n; });
+    return vals.map((nome, i) => ({ nome, valor: tot[i] }));
+  }
+
+  // agrupa células em "pontos" do mapa / itinerário
+  function pontoDe(l) {
+    if (l.uf === 'DF') {
+      if (st.df === 'brasilia') return { k: 'DF|Brasília', nome: 'Brasília', uf: 'DF', lat: l.mun_lat, lon: l.mun_lon, filtro: ['mun', 'DF|Brasília'] };
+      return { k: `DF|RA|${l.ra}`, nome: l.ra, sub: `RA${l.ra_codigo ? ' ' + l.ra_codigo.replace('RA ', '') : ''}`, uf: 'DF', lat: l.lat, lon: l.lon, filtro: ['ra', l.ra] };
+    }
+    return { k: l.munKey, nome: l.municipio, uf: l.uf, lat: l.lat, lon: l.lon, filtro: ['mun', l.munKey] };
+  }
+
+  function pontos(cels) {
+    const m = new Map();
+    cels.forEach((c) => {
+      const l = D.locais[c[1]];
+      const p0 = pontoDe(l);
+      let p = m.get(p0.k);
+      if (!p) {
+        p = Object.assign(p0, { n: 0, ini: c.dIni, fim: c.dFim, recIni: c[3], latS: 0, lonS: 0, locs: new Set(), escolas: new Set() });
+        m.set(p0.k, p);
+      }
+      p.n += c[4];
+      if (c.dIni < p.ini) { p.ini = c.dIni; p.recIni = c[3]; }
+      if (c.dFim > p.fim) p.fim = c.dFim;
+      if (!p.locs.has(l.i)) { p.locs.add(l.i); p.latS += l.lat; p.lonS += l.lon; }
+    });
+    return [...m.values()].map((p) => {
+      if (p.k.startsWith('DF|RA|')) { p.lat = p.latS / p.locs.size; p.lon = p.lonS / p.locs.size; }
+      return p;
+    });
+  }
+
+  // ------------------------------------------------------------------ gráficos: base
+  function iniciar(id) {
+    const el = document.getElementById(id);
+    const g = echarts.init(el, null, { renderer: 'canvas' });
+    graficos[id] = g;
+    new ResizeObserver(() => g.resize()).observe(el);
+    return g;
+  }
+
+  const tooltipBase = {
+    backgroundColor: '#fff', borderColor: '#e6e3f2', borderWidth: 1, padding: [8, 12],
+    textStyle: { color: C.tinta, fontFamily: FONTE, fontSize: 12 },
+    extraCssText: 'box-shadow:0 6px 24px rgba(31,22,80,.15);border-radius:10px;',
+    confine: true,
+  };
+
+  function corDeCategoria(nome, base) {
+    if (nome === NI) return C.ni;
+    if (nome === PNR) return C.pnr;
+    return base;
+  }
+
+  /** Barras horizontais. itens: [{nome, valor, cor?, rot?, dica?, filtro?}] */
+  function barrasH(id, itens, { total, onClick, vazio, rotulo, minAltura } = {}) {
+    const g = graficos[id];
+    const el = document.getElementById(id);
+    if (!itens.length || !itens.some((i) => i.valor > 0)) {
+      el.style.height = '120px'; g.resize();
+      g.clear();
+      g.setOption({ title: { text: vazio || 'Sem dados para os filtros selecionados', left: 'center', top: 'middle', textStyle: { fontSize: 13, color: C.tinta2, fontWeight: 500, fontFamily: FONTE } } });
+      return;
+    }
+    const soma = total || itens.reduce((a, b) => a + b.valor, 0);
+    const largRot = Math.min(estreito() ? 135 : 230, el.clientWidth * 0.45);
+    const altura = `${Math.max(minAltura || 120, itens.length * 30 + 16)}px`;
+    if (el.style.height !== altura) { el.style.height = altura; g.resize(); }
+    g.setOption({
+      animationDuration: 400,
+      textStyle: { fontFamily: FONTE },
+      grid: { left: 4, right: estreito() ? 92 : 110, top: 4, bottom: 4, containLabel: true },
+      tooltip: {
+        ...tooltipBase, trigger: 'item',
+        formatter: (p) => {
+          const it = itens[p.dataIndex];
+          return `<strong>${esc(it.dica || it.nome)}</strong><br>${fmt(it.valor)} certificados · ${pct(it.valor, soma)}` +
+            (it.filtro || onClick ? '<br><small style="color:#5c5870">Clique para filtrar</small>' : '');
+        },
+      },
+      xAxis: { type: 'value', show: false, max: (v) => v.max * 1.02 },
+      yAxis: {
+        type: 'category', inverse: true, data: itens.map((i) => i.rot || i.nome),
+        axisTick: { show: false }, axisLine: { lineStyle: { color: C.eixo } },
+        axisLabel: { color: C.tinta, fontSize: 12, fontWeight: 500, width: largRot, overflow: 'truncate', fontFamily: FONTE },
+      },
+      series: [{
+        type: 'bar', barMaxWidth: 22, barCategoryGap: '28%',
+        data: itens.map((i) => ({ value: i.valor, itemStyle: { color: i.cor || C.roxo, borderRadius: [0, 4, 4, 0] } })),
+        label: {
+          show: true, position: 'right', color: C.tinta, fontSize: 12, fontWeight: 600, fontFamily: FONTE,
+          formatter: (p) => (rotulo ? rotulo(itens[p.dataIndex], soma) : `${fmt(p.value)}  ${pct(p.value, soma)}`),
+        },
+        emphasis: { itemStyle: { color: C.roxoEscuro } },
+        cursor: onClick ? 'pointer' : 'default',
+      }],
+    }, true);
+    g.off('click');
+    if (onClick) g.on('click', (p) => onClick(itens[p.dataIndex]));
+  }
+
+  function tabela(chave, cab, linhas) {
+    tabelas[chave] = { cab, linhas };
+    const card = document.querySelector(`[data-tabela="${chave}"]`);
+    if (card && card.classList.contains('modo-tabela')) desenharTabela(card, chave);
+  }
+
+  function desenharTabela(card, chave) {
+    let box = card.querySelector('.tabela-rolagem');
+    if (!box) { box = $('#tplTabela').content.firstElementChild.cloneNode(true); card.appendChild(box); }
+    const t = tabelas[chave];
+    if (!t) return;
+    const ehNum = (v) => /^[<\d.,%\s—-]+$/.test(String(v));
+    const num = t.cab.map((_, i) => i > 0 && t.linhas.length > 0 && t.linhas.every((l) => ehNum(l[i])));
+    const cls = (i) => (num[i] ? ' class="num"' : '');
+    box.querySelector('thead').innerHTML = `<tr>${t.cab.map((c, i) => `<th scope="col"${cls(i)}>${esc(c)}</th>`).join('')}</tr>`;
+    box.querySelector('tbody').innerHTML = t.linhas.map((l) => `<tr>${l.map((v, i) => `<td${cls(i)}>${esc(v)}</td>`).join('')}</tr>`).join('');
+  }
+
+  function alternarTabela(chave, btn) {
+    const card = document.querySelector(`[data-tabela="${chave}"]`);
+    const modo = card.classList.toggle('modo-tabela');
+    const graf = card.querySelector('.grafico');
+    graf.hidden = modo;
+    btn.textContent = modo ? 'Ver gráfico' : 'Ver tabela';
+    if (modo) desenharTabela(card, chave);
+    else { const box = card.querySelector('.tabela-rolagem'); if (box) box.remove(); graficos[graf.id].resize(); }
+  }
+
+  // ------------------------------------------------------------------ montar
+  function montarGraficos() {
+    ['gMapa', 'gEvol', 'gMun', 'gUf', 'gRa', 'gCurso', 'gRegiao', 'gSexo', 'gFaixa', 'gPcd', 'gRaca', 'gSerie'].forEach(iniciar);
+
+    graficos.gMapa.setOption({
+      textStyle: { fontFamily: FONTE },
+      tooltip: { ...tooltipBase, trigger: 'item' },
+      geo: {
+        map: 'BR', nameProperty: 'sigla', roam: !toque, zoom: 1, scaleLimit: { min: 0.8, max: 60 },
+        layoutCenter: ['50%', '51%'], layoutSize: '96%',
+        itemStyle: { areaColor: C.semDado, borderColor: C.bordaUf, borderWidth: 0.8 },
+        emphasis: { itemStyle: { areaColor: '#ddd6fb' }, label: { show: false } },
+        select: { disabled: true },
+        label: { show: false },
+      },
+      series: [],
+    });
+  }
+
+  // ------------------------------------------------------------------ atualizar tudo
+  function atualizar() {
+    pararAnimacao();
+    st.corte = null;
+    atualizarOpcoes();
+    gravarURL();
+
+    const mask = new Uint8Array(D.celulas.length);
+    const cels = [];
+    D.celulas.forEach((c, i) => { if (passa(c)) { mask[i] = 1; cels.push(c); } });
+    const total = cels.reduce((a, c) => a + c[4], 0);
+
+    indicadores(cels, mask, total);
+    mapa();
+    itinerario(cels);
+    evolucao(cels);
+    onde(cels, total);
+    cursos(cels, total);
+    perfil(mask, total);
+    escolas(mask);
+  }
+
+  // ------------------------------------------------------------------ indicadores
+  function indicadores(cels, mask, total) {
+    const locs = cels.map((c) => D.locais[c[1]]);
+    const ufs = new Set(locs.map((l) => l.uf));
+    const muns = new Set(locs.map((l) => l.munKey));
+    const ras = new Set(locs.filter((l) => l.uf === 'DF').map((l) => l.ra));
+    const escs = new Set(D.escolas_celulas.filter(([ci]) => mask[ci]).map(([, e]) => e));
+    const cursosN = somaPor((c) => c[2], cels);
+    $('#kCert').textContent = fmt(total);
+    const datas = cels.flatMap((c) => [c.dIni, c.dFim]).sort();
+    $('#kCertSub').textContent = total ? `conclusões de ${dataBR(datas[0])} a ${dataBR(datas[datas.length - 1])}` : 'nenhum certificado no período';
+    $('#kUf').textContent = fmt(ufs.size);
+    const nEst = ufs.size - (ufs.has('DF') ? 1 : 0);
+    $('#kUfSub').textContent = !ufs.has('DF') ? `estado${nEst === 1 ? '' : 's'} atendido${nEst === 1 ? '' : 's'}`
+      : nEst ? `${nEst} estado${nEst === 1 ? '' : 's'} + Distrito Federal` : 'Distrito Federal';
+    $('#kMun').textContent = fmt(muns.size);
+    $('#kRa').textContent = fmt(ras.size);
+    $('#kEsc').textContent = fmt(escs.size);
+    $('#kCur').textContent = fmt(cursosN.size);
+    const top = [...cursosN.entries()].sort((a, b) => b[1] - a[1])[0];
+    $('#kCurSub').textContent = top ? `mais concluído: ${curto(D.cursos[top[0]])}` : '';
+  }
+
+  // ------------------------------------------------------------------ mapa
+  function mapa(corteIdx) {
+    const ate = corteIdx != null ? corteIdx : st.fim;
+    const cels = D.celulas.filter((c) => passa(c, ate));
+    const novos = new Set(corteIdx != null ? cels.filter((c) => c[0] === corteIdx).map((c) => pontoDe(D.locais[c[1]]).k) : []);
+    const pts = pontos(cels).sort((a, b) => b.n - a.n);
+    const porUf = somaPor((c) => D.locais[c[1]].uf, cels);
+    const maxUf = Math.max(1, ...porUf.values());
+    const maxP = Math.max(1, ...pts.map((p) => p.n));
+    const tot = pts.reduce((a, p) => a + p.n, 0);
+    const tam = (n) => 7 + 30 * Math.sqrt(n / maxP);
+    const nomeUf = Object.fromEntries(D.locais.map((l) => [l.uf, l.estado]));
+
+    const dado = (p) => ({
+      name: p.nome, value: [p.lon, p.lat, p.n], ponto: p,
+      symbolSize: tam(p.n),
+      itemStyle: { color: COR_ANO[p.recIni] || C.roxo, borderColor: '#fff', borderWidth: 1.5, opacity: 0.92 },
+    });
+    const dica = (p) => `<strong>${esc(p.nome)}${p.sub ? ` <small>(${esc(p.sub)})</small>` : ''} – ${p.uf}</strong><br>` +
+      `${fmt(p.n)} certificados<br>` +
+      `<span style="color:#5c5870">${dataBR(p.ini)} a ${dataBR(p.fim)}</span><br>` +
+      `<span style="color:#5c5870">Chegada no ${esc(D.recortes[p.recIni])} de execução</span>`;
+
+    const corUf = (v) => RAMPA[Math.min(RAMPA.length - 1, Math.floor(Math.sqrt(v / maxUf) * (RAMPA.length - 0.01)))];
+    const ufsMapa = Object.keys(nomeUf).concat(['AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT', 'PA', 'PB', 'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO', 'DF']);
+    graficos.gMapa.setOption({
+      geo: {
+        regions: [...new Set(ufsMapa)].map((uf) => {
+          const v = porUf.get(uf) || 0;
+          return { name: uf, itemStyle: { areaColor: v ? corUf(v) : C.semDado }, emphasis: { itemStyle: { areaColor: v ? C.lavanda : '#e4e0f3' } } };
+        }),
+      },
+      tooltip: {
+        formatter: (p) => {
+          if (p.seriesType === 'map') {
+            const v = porUf.get(p.name);
+            return `<strong>${esc(nomeUf[p.name] || p.name)}</strong><br>${v ? fmt(v) + ' certificados' : 'Sem atendimento no período'}`;
+          }
+          return dica(p.data.ponto);
+        },
+      },
+      series: [
+        {
+          type: 'map', geoIndex: 0,
+          data: [...new Set(ufsMapa)].map((uf) => ({ name: uf, value: porUf.get(uf) || 0 })),
+        },
+        {
+          type: 'scatter', coordinateSystem: 'geo', zlevel: 1,
+          data: pts.filter((p) => !novos.has(p.k)).map(dado),
+          label: {
+            show: true, position: 'right', fontSize: 11, fontWeight: 700, color: C.tinta, fontFamily: FONTE,
+            textBorderColor: '#fff', textBorderWidth: 3,
+            formatter: (p) => (p.data.ponto.n >= tot * 0.06 && !estreito() ? p.name : ''),
+          },
+          labelLayout: { hideOverlap: true },
+          emphasis: { scale: 1.15, itemStyle: { borderColor: C.tinta, borderWidth: 2 } },
+        },
+        {
+          type: 'effectScatter', coordinateSystem: 'geo', zlevel: 2,
+          rippleEffect: { scale: 3, brushType: 'stroke', number: 2 },
+          data: pts.filter((p) => novos.has(p.k)).map(dado),
+          label: { show: true, position: 'right', formatter: '{b}', fontSize: 12, fontWeight: 800, color: C.tinta, textBorderColor: '#fff', textBorderWidth: 3, fontFamily: FONTE },
+        },
+      ],
+    });
+    graficos.gMapa.off('click');
+    graficos.gMapa.on('click', (p) => {
+      if (animando) return;
+      if (p.seriesType === 'map') { if (porUf.has(p.name)) definir('uf', p.name); return; }
+      if (p.data && p.data.ponto) definir(...p.data.ponto.filtro);
+    });
+
+    // legenda
+    const anos = [...new Set(pts.map((p) => p.recIni))].sort();
+    $('#legMapa').innerHTML =
+      anos.map((r) => `<span><i style="background:${COR_ANO[r]}"></i>Chegada no ${esc(D.recortes[r])}</span>`).join('') +
+      `<span><i class="quad" style="background:linear-gradient(90deg,${RAMPA[0]},${RAMPA[RAMPA.length - 1]});width:44px"></i>Certificados por estado</span>`;
+
+    // linha do tempo
+    const lt = $('#linhaTempo');
+    lt.min = st.ini; lt.max = st.fim; lt.value = ate;
+    lt.hidden = st.ini === st.fim;
+    $('#mapaMes').innerHTML = corteIdx != null
+      ? `${rotMesLongo(D.meses[ate])}<small>${fmt(tot)} certificados acumulados · ${pts.length} locais</small>`
+      : '';
+  }
+
+  function zoomMapa(tipo) {
+    const g = graficos.gMapa;
+    const geo = g.getOption().geo[0];
+    if (tipo === 'br') g.setOption({ geo: { center: null, zoom: 1 } });
+    else if (tipo === 'df') g.setOption({ geo: { center: [-47.92, -15.79], zoom: estreito() ? 22 : 18 } });
+    else g.setOption({ geo: { zoom: Math.max(0.9, (geo.zoom || 1) * (tipo === '+' ? 1.6 : 1 / 1.6)) } });
+  }
+
+  function animar() {
+    if (animando) { pararAnimacao(); mapa(); return; }
+    let m = st.ini;
+    const btn = $('#play');
+    btn.querySelector('span').textContent = 'Pausar';
+    btn.querySelector('svg').innerHTML = '<path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/>';
+    zoomMapa('br');
+    const passo = () => {
+      st.corte = m;
+      mapa(m);
+      m += 1;
+      if (m > st.fim) { pararAnimacao(false); }
+    };
+    passo();
+    animando = setInterval(passo, 900);
+  }
+
+  function pararAnimacao(redesenhar) {
+    if (animando) clearInterval(animando);
+    animando = null;
+    const btn = $('#play');
+    if (!btn) return;
+    btn.querySelector('span').textContent = 'Ver a trajetória';
+    btn.querySelector('svg').innerHTML = '<path d="M7 4l13 8-13 8z" fill="currentColor"/>';
+    if (redesenhar) mapa();
+  }
+
+  // ------------------------------------------------------------------ itinerário
+  function itinerario(cels) {
+    const pts = pontos(cels).sort((a, b) => (a.ini < b.ini ? -1 : a.ini > b.ini ? 1 : b.n - a.n));
+    $('#itiQtd').textContent = pts.length ? `· ${pts.length} locais` : '';
+    const escPorPonto = new Map();
+    D.escolas_celulas.forEach(([ci, e]) => {
+      const c = D.celulas[ci];
+      if (!passa(c)) return;
+      const k = pontoDe(D.locais[c[1]]).k;
+      if (!escPorPonto.has(k)) escPorPonto.set(k, new Set());
+      escPorPonto.get(k).add(e);
+    });
+    $('#itinerario').innerHTML = pts.length ? pts.map((p, i) => {
+      const ne = (escPorPonto.get(p.k) || new Set()).size;
+      return `<li tabindex="0" data-f="${esc(p.filtro[0])}" data-v="${esc(p.filtro[1])}" title="Filtrar por ${esc(p.nome)}">
+        <span class="n" style="background:${COR_ANO[p.recIni] || C.roxo}">${i + 1}</span>
+        <span class="nome">${esc(p.nome)} <small>${p.sub ? esc(p.sub) + ' · ' : ''}${p.uf}</small></span>
+        <span class="qtd">${fmt(p.n)}</span>
+        <span class="per">${dataBR(p.ini)} a ${dataBR(p.fim)} · ${ne} escola${ne === 1 ? '' : 's'}/local${ne === 1 ? '' : 'is'}</span>
+      </li>`;
+    }).join('') : '<li class="vazio">Nenhum local no período selecionado.</li>';
+  }
+
+  // ------------------------------------------------------------------ evolução
+  function evolucao(cels) {
+    const meses = D.meses.slice(st.ini, st.fim + 1);
+    const anos = [...new Set(cels.map((c) => c[3]))].sort();
+    const g = graficos.gEvol;
+    const porMesAno = new Map();
+    cels.forEach((c) => { const k = `${c[0]}|${c[3]}`; porMesAno.set(k, (porMesAno.get(k) || 0) + c[4]); });
+    const porMes = meses.map((_, j) => anos.reduce((a, r) => a + (porMesAno.get(`${st.ini + j}|${r}`) || 0), 0));
+    const acum = []; porMes.reduce((a, v, i) => (acum[i] = a + v), 0);
+
+    const eixoX = {
+      type: 'category', data: meses.map(rotMes),
+      axisTick: { show: false }, axisLine: { lineStyle: { color: C.eixo } },
+      axisLabel: { color: C.tinta2, fontSize: 11, hideOverlap: true, fontFamily: FONTE },
+    };
+    const eixoY = {
+      type: 'value', splitLine: { lineStyle: { color: C.grade } },
+      axisLabel: { color: C.tinta2, fontSize: 11, formatter: (v) => fmt(v), fontFamily: FONTE },
+    };
+    const base = { animationDuration: 400, grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true }, xAxis: eixoX, yAxis: eixoY, textStyle: { fontFamily: FONTE } };
+
+    if (st.evol === 'mensal') {
+      g.setOption({
+        ...base,
+        tooltip: {
+          ...tooltipBase, trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(87,56,232,.06)' } },
+          formatter: (ps) => {
+            const j = ps[0].dataIndex;
+            const linhas = ps.filter((p) => p.value).map((p) => `${p.marker}${esc(p.seriesName)}: <strong>${fmt(p.value)}</strong>`);
+            return `<strong>${rotMesLongo(meses[j])}</strong><br>${linhas.join('<br>') || 'Sem conclusões'}` +
+              (linhas.length > 1 ? `<br>Total: <strong>${fmt(porMes[j])}</strong>` : '');
+          },
+        },
+        series: anos.map((r) => ({
+          name: `${D.recortes[r]} de execução`, type: 'bar', stack: 'total', barMaxWidth: 34,
+          data: meses.map((_, j) => porMesAno.get(`${st.ini + j}|${r}`) || 0),
+          itemStyle: { color: COR_ANO[r], borderRadius: [4, 4, 0, 0], borderColor: '#fff', borderWidth: 1 },
+          emphasis: { focus: 'series' },
+        })),
+      }, true);
+      $('#legEvol').innerHTML = anos.length > 1 ? anos.map((r) => `<span><i class="quad" style="background:${COR_ANO[r]}"></i>${esc(D.recortes[r])} de execução</span>`).join('') : '';
+    } else {
+      g.setOption({
+        ...base,
+        tooltip: {
+          ...tooltipBase, trigger: 'axis', axisPointer: { type: 'line', lineStyle: { color: C.eixo } },
+          formatter: (ps) => `<strong>Até ${rotMesLongo(meses[ps[0].dataIndex])}</strong><br>${fmt(ps[0].value)} certificados acumulados`,
+        },
+        series: [{
+          name: 'Acumulado', type: 'line', data: acum, smooth: 0.2, symbol: 'circle', symbolSize: 6, showSymbol: false,
+          lineStyle: { width: 2, color: C.roxo }, itemStyle: { color: C.roxo },
+          areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(87,56,232,.25)' }, { offset: 1, color: 'rgba(87,56,232,.02)' }]) },
+          endLabel: { show: true, formatter: (p) => fmt(p.value), color: C.roxoEscuro, fontWeight: 800, fontFamily: FONTE },
+        }],
+        grid: { ...base.grid, right: 64 },
+      }, true);
+      $('#legEvol').innerHTML = '';
+    }
+    tabela('evol', ['Mês', ...anos.map((r) => D.recortes[r]), 'Total no mês', 'Acumulado'],
+      meses.map((m, j) => [rotMesLongo(m), ...anos.map((r) => fmt(porMesAno.get(`${st.ini + j}|${r}`) || 0)), fmt(porMes[j]), fmt(acum[j])]));
+  }
+
+  // ------------------------------------------------------------------ onde
+  function onde(cels, total) {
+    // municípios (ou municípios + RAs)
+    const pts = pontos(cels).sort((a, b) => b.n - a.n);
+    $('#tMun').textContent = st.df === 'ra' ? 'Municípios e Regiões Administrativas do DF' : 'Municípios';
+    $('#descMun').textContent = st.df === 'ra'
+      ? 'Distrito Federal detalhado por Região Administrativa. Clique em uma barra para filtrar.'
+      : 'Distrito Federal contado como Brasília. Clique em uma barra para filtrar.';
+    const itensMun = pts.map((p) => ({
+      nome: `${p.nome} (${p.uf})`, rot: `${p.nome} – ${p.uf}`, valor: p.n, filtro: p.filtro,
+      dica: p.k.startsWith('DF|RA|') ? `${p.nome} – Região Administrativa do DF` : `${p.nome} – ${p.uf}`,
+    }));
+    barrasH('gMun', itensMun, { total, onClick: (it) => definir(...it.filtro) });
+    tabela('mun', ['Local', 'Certificados', '%', 'Período'], pts.map((p) => [`${p.nome} – ${p.uf}`, fmt(p.n), pct(p.n, total), `${dataBR(p.ini)} a ${dataBR(p.fim)}`]));
+
+    // estados
+    const nomeUf = Object.fromEntries(D.locais.map((l) => [l.uf, l.estado]));
+    const porUf = [...somaPor((c) => D.locais[c[1]].uf, cels).entries()].sort((a, b) => b[1] - a[1]);
+    barrasH('gUf', porUf.map(([uf, v]) => ({ nome: nomeUf[uf], valor: v, uf })), { total, onClick: (it) => definir('uf', it.uf) });
+    tabela('uf', ['Estado', 'Certificados', '%'], porUf.map(([uf, v]) => [nomeUf[uf], fmt(v), pct(v, total)]));
+
+    // DF por RA
+    const dfCels = cels.filter((c) => D.locais[c[1]].uf === 'DF');
+    const totDf = dfCels.reduce((a, c) => a + c[4], 0);
+    const codRa = Object.fromEntries(D.locais.filter((l) => l.uf === 'DF').map((l) => [l.ra, l.ra_codigo]));
+    const bairros = {};
+    D.locais.filter((l) => l.uf === 'DF' && l.bairro).forEach((l) => { (bairros[l.ra] = bairros[l.ra] || []).push(l.bairro); });
+    const porRa = [...somaPor((c) => D.locais[c[1]].ra, dfCels).entries()].sort((a, b) => b[1] - a[1]);
+    barrasH('gRa', porRa.map(([ra, v]) => ({
+      nome: ra, valor: v, ra,
+      dica: `${ra}${codRa[ra] ? ` (${codRa[ra]})` : ''}${bairros[ra] ? ` — inclui ${bairros[ra].join(', ')}` : ''}`,
+    })), {
+      total: totDf, vazio: 'Sem atendimento no DF para os filtros selecionados', onClick: (it) => definir('ra', it.ra),
+      rotulo: (it, s) => `${fmt(it.valor)}  ${pct(it.valor, s)}`,
+    });
+    tabela('ra', ['Região Administrativa', 'Código', 'Certificados', '% do DF', 'Como aparece na base'],
+      porRa.map(([ra, v]) => [ra, codRa[ra] || '—', fmt(v), pct(v, totDf), (bairros[ra] || [ra]).join(', ')]));
+
+    // regiões
+    const porReg = [...somaPor((c) => D.locais[c[1]].regiao, cels).entries()].sort((a, b) => b[1] - a[1]);
+    barrasH('gRegiao', porReg.map(([r, v]) => ({ nome: r, valor: v })), { total, onClick: (it) => definir('regiao', it.nome) });
+    tabela('regiao', ['Região', 'Certificados', '%'], porReg.map(([r, v]) => [r, fmt(v), pct(v, total)]));
+  }
+
+  // ------------------------------------------------------------------ cursos
+  function cursos(cels, total) {
+    const porCurso = [...somaPor((c) => c[2], cels).entries()].sort((a, b) => b[1] - a[1]);
+    barrasH('gCurso', porCurso.map(([i, v]) => ({ nome: curto(D.cursos[i]), dica: D.cursos[i], valor: v, i })),
+      { total, onClick: (it) => definir('curso', String(it.i)) });
+    tabela('curso', ['Curso', 'Certificados', '%'], porCurso.map(([i, v]) => [D.cursos[i], fmt(v), pct(v, total)]));
+  }
+
+  // ------------------------------------------------------------------ perfil
+  function perfil(mask, total) {
+    const simples = (dim, id, chave, { ordinal = false, ordenar = false } = {}) => {
+      let itens = demografia(dim, mask).filter((i) => i.valor > 0);
+      if (ordenar) itens.sort((a, b) => (a.nome === NI || a.nome === PNR) - (b.nome === NI || b.nome === PNR) || b.valor - a.valor);
+      const validos = itens.filter((i) => i.nome !== NI && i.nome !== PNR);
+      itens.forEach((it) => {
+        let base = C.roxo;
+        if (ordinal) {
+          const k = validos.indexOf(it);
+          base = RAMPA_ORDINAL[Math.round((k / Math.max(1, validos.length - 1)) * (RAMPA_ORDINAL.length - 1))] || C.roxo;
+        }
+        it.cor = corDeCategoria(it.nome, base);
+      });
+      const soma = itens.reduce((a, b) => a + b.valor, 0);
+      barrasH(id, itens, { total: soma });
+      tabela(chave, ['Categoria', 'Certificados', '%'], itens.map((i) => [i.nome, fmt(i.valor), pct(i.valor, soma)]));
+    };
+    simples('sexo', 'gSexo', 'sexo', { ordenar: true });
+    simples('faixa', 'gFaixa', 'faixa', { ordinal: true });
+    simples('pcd', 'gPcd', 'pcd');
+    simples('raca', 'gRaca', 'raca', { ordenar: true });
+    simples('serie', 'gSerie', 'serie');
+  }
+
+  // ------------------------------------------------------------------ escolas
+  function escolas(mask) {
+    const m = new Map();
+    D.escolas_celulas.forEach(([ci, e, n]) => { if (mask[ci]) m.set(e, (m.get(e) || 0) + n); });
+    const linhas = [...m.entries()].sort((a, b) => b[1] - a[1]).map(([e, n]) => {
+      const [li, nome] = D.escolas[e];
+      const l = D.locais[li];
+      return { nome, mun: l.uf === 'DF' ? `Brasília – ${l.ra}` : l.municipio, uf: l.uf, n };
+    });
+    escolas.linhas = linhas;
+    $('#escQtd').textContent = `· ${fmt(linhas.length)}`;
+    desenharEscolas();
+  }
+  function desenharEscolas() {
+    const q = $('#buscaEscola').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const ls = (escolas.linhas || []).filter((r) => !q || norm(`${r.nome} ${r.mun} ${r.uf}`).includes(q));
+    $('#tabEscolas tbody').innerHTML = ls.length
+      ? ls.map((r) => `<tr><td>${esc(r.nome)}</td><td>${esc(r.mun)}</td><td>${r.uf}</td><td class="num">${fmt(r.n)}</td></tr>`).join('')
+      : '<tr><td colspan="4" class="vazio">Nenhuma escola encontrada.</td></tr>';
+  }
+
+  // ------------------------------------------------------------------ eventos
+  function ligarEventos() {
+    const painel = $('#painelFiltros');
+    const abrir = (sim) => {
+      painel.classList.toggle('aberto', sim);
+      $('#veu').hidden = !sim;
+      $('#abrirFiltros').setAttribute('aria-expanded', sim);
+      document.body.style.overflow = sim ? 'hidden' : '';
+    };
+    $('#abrirFiltros').addEventListener('click', () => abrir(true));
+    $('#fecharFiltros').addEventListener('click', () => abrir(false));
+    $('#veu').addEventListener('click', () => abrir(false));
+    $('#aplicarMobile').addEventListener('click', () => { abrir(false); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+    $('#presets').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-preset]'); if (!b) return;
+      aplicarPreset(b.dataset.preset); atualizar();
+    });
+    $('#fMesIni').addEventListener('change', (e) => { st.ini = +e.target.value; st.rec = ''; if (st.fim < st.ini) st.fim = st.ini; atualizar(); });
+    $('#fMesFim').addEventListener('change', (e) => { st.fim = +e.target.value; st.rec = ''; if (st.ini > st.fim) st.ini = st.fim; atualizar(); });
+    $('#fRegiao').addEventListener('change', (e) => definir('regiao', e.target.value));
+    $('#fUf').addEventListener('change', (e) => definir('uf', e.target.value));
+    $('#fMunicipio').addEventListener('change', (e) => definir('mun', e.target.value));
+    $('#fRa').addEventListener('change', (e) => definir('ra', e.target.value));
+    $('#fCurso').addEventListener('change', (e) => definir('curso', e.target.value));
+    $('#limpar').addEventListener('click', () => { limparFiltros(); atualizar(); });
+
+    $$('[data-df]').forEach((b) => b.addEventListener('click', () => {
+      st.df = b.dataset.df;
+      $$('[data-df]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      atualizar();
+    }));
+    $$('[data-evol]').forEach((b) => b.addEventListener('click', () => {
+      st.evol = b.dataset.evol;
+      $$('[data-evol]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      evolucao(D.celulas.filter((c) => passa(c)));
+    }));
+    $$('[data-df]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.df === st.df));
+
+    $$('[data-zoom]').forEach((b) => b.addEventListener('click', () => zoomMapa(b.dataset.zoom)));
+    $('#play').addEventListener('click', animar);
+    $('#linhaTempo').addEventListener('input', (e) => {
+      pararAnimacao();
+      const v = +e.target.value;
+      st.corte = v;
+      mapa(v === st.fim ? null : v);
+    });
+
+    $('#itinerario').addEventListener('click', (e) => {
+      const li = e.target.closest('li[data-f]'); if (li) definir(li.dataset.f, li.dataset.v);
+    });
+    $('#itinerario').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const li = e.target.closest('li[data-f]'); if (li) { e.preventDefault(); definir(li.dataset.f, li.dataset.v); }
+    });
+
+    $$('.btn-tabela').forEach((b) => b.addEventListener('click', () => alternarTabela(b.dataset.alvo, b)));
+    $('#buscaEscola').addEventListener('input', desenharEscolas);
+
+    // redesenha só quando a largura muda (no celular a barra de endereço muda a altura ao rolar)
+    let t; let larg = window.innerWidth;
+    window.addEventListener('resize', () => {
+      if (window.innerWidth === larg) return;
+      larg = window.innerWidth;
+      clearTimeout(t); t = setTimeout(() => { if (!animando) atualizar(); }, 250);
+    });
+  }
+})();

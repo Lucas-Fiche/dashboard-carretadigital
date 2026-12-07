@@ -1,0 +1,17 @@
+# A base original tem dados pessoais (LGPD): nunca versionar exportações dela.
+*.xlsx
+*.xls
+*.ods
+*.csv
+!scripts/referencias/*.csv
+
+# credenciais
+*.json.key
+service-account*.json
+credenciais*.json
+.env
+
+__pycache__/
+.venv/
+_site/
+.DS_Store

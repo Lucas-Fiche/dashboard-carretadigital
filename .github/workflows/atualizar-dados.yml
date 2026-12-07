@@ -1,0 +1,60 @@
+name: Atualizar dados da planilha
+
+# Lê a aba "TABELA - BASE DE DADOS" pela API do Google Sheets,
+# gera data/dados.json (apenas contagens) e docs/CONFERENCIA_DE_DADOS.md
+# e faz commit se algo mudou.
+#
+# Requer o segredo GOOGLE_SERVICE_ACCOUNT_JSON (chave JSON de uma conta de
+# serviço do Google Cloud com a Sheets API ativada) e a planilha compartilhada
+# com o e-mail dessa conta como "Leitor". Veja o README.
+
+on:
+  schedule:
+    - cron: "17 9 * * *"   # todo dia às 06:17 (horário de Brasília)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atualizar-dados
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: pip install -r scripts/requirements.txt
+
+      - name: Gerar dados agregados
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          PLANILHA_ID: ${{ vars.PLANILHA_ID }}
+        run: |
+          if [ -z "$GOOGLE_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::error::Segredo GOOGLE_SERVICE_ACCOUNT_JSON não configurado. Veja o README."
+            exit 1
+          fi
+          python scripts/atualizar_dados.py ${PLANILHA_ID:+--planilha "$PLANILHA_ID"}
+
+      - name: Commit se houver mudança
+        run: |
+          # ignora a mudança só do horário de atualização
+          if git diff --quiet -I '"atualizado_em"' -I 'Gerado automaticamente' -- data docs; then
+            echo "Sem mudanças nos dados."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/dados.json docs/CONFERENCIA_DE_DADOS.md
+          git commit -m "Atualiza dados da planilha ($(date -u +%Y-%m-%d))"
+          git push
