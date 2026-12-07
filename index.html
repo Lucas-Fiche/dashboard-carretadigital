@@ -154,7 +154,8 @@
               <button class="btn btn--sec btn--sm btn--quad" data-zoom="-" aria-label="Afastar">−</button>
             </div>
           </div>
-          <div class="mapa__mes" id="mapaMes" aria-live="polite"></div>
+          <div class="mapa__mes" id="mapaMes" aria-hidden="true"></div>
+          <p class="sr-only" id="mapaAnuncio" aria-live="polite"></p>
           <div id="gMapa" class="grafico grafico--mapa" role="img" aria-label="Mapa do Brasil com os locais atendidos. A lista ao lado (Itinerário) traz os mesmos locais em texto."></div>
           <div class="legenda" id="legMapa"></div>
           <input type="range" id="linhaTempo" class="linha-tempo" min="0" max="0" value="0" aria-label="Linha do tempo: mês exibido no mapa">

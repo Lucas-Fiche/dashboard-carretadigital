@@ -230,7 +230,7 @@ select.ativo { border-color: var(--roxo); background-color: var(--lavanda-clara)
   position: absolute; left: 22px; top: 64px; z-index: 2; pointer-events: none;
   font-size: clamp(1.1rem, 2.2vw, 1.6rem); font-weight: 800; color: var(--roxo-escuro);
 }
-.mapa__mes small { display: block; font-size: .8rem; font-weight: 600; color: var(--tinta-2); }
+.mapa__mes small { display: block; font-size: .8rem; font-weight: 600; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
 .linha-tempo { width: 100%; accent-color: var(--roxo); margin: 4px 0 0; }
 .linha-tempo[hidden] { display: none; }
 
@@ -328,7 +328,7 @@ select.ativo { border-color: var(--roxo); background-color: var(--lavanda-clara)
   .grade--2, .grade--3 { grid-template-columns: 1fr; }
   .cartao { padding: 14px 12px; }
   .bloco__cab h2 { font-size: 1.15rem; }
-  .grafico--mapa { height: 430px; }
+  .grafico--mapa { height: min(430px, calc(100vw - 8px)); }
   .grafico--alto { height: 480px; }
   .mapa__mes { top: 100px; left: 16px; }
   .busca { min-width: 0; width: 100%; }

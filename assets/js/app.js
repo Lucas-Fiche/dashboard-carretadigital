@@ -44,7 +44,7 @@
   let D = null;              // dados
   const st = {               // estado dos filtros
     ini: 0, fim: 0, rec: '', regiao: '', uf: '', mun: '', ra: '', curso: '',
-    df: 'brasilia', evol: 'mensal', corte: null, aba: 'geral',
+    df: 'brasilia', evol: 'mensal', aba: 'geral',
   };
   const ABAS = ['geral', 'mapa', 'territorio', 'cursos', 'perfil', 'sobre'];
   let ctx = null;            // resultado da última filtragem
@@ -380,20 +380,63 @@
       tooltip: { ...tooltipBase, trigger: 'item' },
       geo: {
         map: 'BR', nameProperty: 'sigla', roam: !toque, zoom: 1, scaleLimit: { min: 0.8, max: 60 },
-        layoutCenter: ['50%', '51%'], layoutSize: '96%',
+        // proporção real: em lat/lon, 1° de longitude no Brasil (~14°S) mede cos(14°) de 1° de latitude
+        aspectScale: Math.cos(14 * Math.PI / 180),
+        layoutCenter: ['50%', '50%'], layoutSize: '98%',
         itemStyle: { areaColor: C.semDado, borderColor: C.bordaUf, borderWidth: 0.8 },
         emphasis: { itemStyle: { areaColor: '#ddd6fb' }, label: { show: false } },
         select: { disabled: true },
         label: { show: false },
       },
-      series: [],
+      // estrutura fixa: quadro() só troca valores, tamanhos e cores
+      series: [
+        { id: 'ufs', type: 'map', geoIndex: 0, data: [] },
+        {
+          id: 'ondas', type: 'effectScatter', coordinateSystem: 'geo', zlevel: 1, z: 1, silent: true,
+          rippleEffect: { scale: 3.2, brushType: 'stroke', number: 2, period: 2.4 },
+          itemStyle: { opacity: 0 }, data: [], animation: false,
+        },
+        {
+          id: 'pontos', type: 'scatter', coordinateSystem: 'geo', zlevel: 1, z: 2,
+          animationDurationUpdate: 700, animationEasingUpdate: 'cubicInOut',
+          label: {
+            show: true, position: 'right', fontSize: 11, fontWeight: 700, color: C.tinta, fontFamily: FONTE,
+            textBorderColor: '#fff', textBorderWidth: 3, formatter: (p) => p.data.rotulo || '',
+          },
+          labelLayout: { hideOverlap: true },
+          emphasis: { scale: 1.15, itemStyle: { borderColor: C.tinta, borderWidth: 2 } },
+          data: [],
+        },
+      ],
+    });
+    graficos.gMapa.setOption({
+      tooltip: {
+        formatter: (p) => {
+          if (!M) return '';
+          if (p.seriesType === 'map') {
+            const a = M.acU[p.name]; const v = a ? valorEm(a, M.pos) : 0;
+            return `<strong>${esc(M.nomeUf[p.name] || p.name)}</strong><br>${v ? fmt(Math.round(v)) + ' certificados' : 'Sem atendimento no período'}`;
+          }
+          const d = p.data; const pt = d && d.ponto;
+          if (!pt) return '';
+          const n = d.value[2];
+          return `<strong>${esc(pt.nome)}${pt.sub ? ` <small>(${esc(pt.sub)})</small>` : ''} – ${pt.uf}</strong><br>` +
+            `${fmt(Math.round(n))} certificados${Math.round(n) < pt.n ? ` <span style="color:#5c5870">(de ${fmt(pt.n)} no período)</span>` : ''}<br>` +
+            `<span style="color:#5c5870">${dataBR(pt.ini)} a ${dataBR(pt.fim)}</span><br>` +
+            `<span style="color:#5c5870">Chegada no ${esc(D.recortes[pt.recIni])} de execução</span>`;
+        },
+      },
+    });
+    graficos.gMapa.on('click', (p) => {
+      if (animando || !M) return;
+      if (p.seriesType === 'map') { if (M.acU[p.name] && M.acU[p.name][M.nM]) definir('uf', p.name); return; }
+      if (p.data && p.data.ponto) definir(...p.data.ponto.filtro);
     });
   }
 
   // ------------------------------------------------------------------ atualizar tudo
   function atualizar() {
     pararAnimacao();
-    st.corte = null;
     atualizarOpcoes();
     gravarURL();
 
@@ -471,90 +514,139 @@
   }
 
   // ------------------------------------------------------------------ mapa
-  function mapa(corteIdx) {
-    const ate = corteIdx != null ? corteIdx : st.fim;
-    const cels = D.celulas.filter((c) => passa(c, ate));
-    const novos = new Set(corteIdx != null ? cels.filter((c) => c[0] === corteIdx).map((c) => pontoDe(D.locais[c[1]]).k) : []);
+  // O mapa trabalha com uma "posição" contínua na linha do tempo (pos):
+  // pos = j mostra o acumulado até o j-ésimo mês do período; valores
+  // fracionários interpolam entre um mês e o seguinte. Assim a animação
+  // cresce de forma contínua em vez de saltar de mês em mês.
+  const semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const UFS = ['AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT', 'PA', 'PB', 'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO'];
+  let M = null;              // modelo do mapa (recalculado a cada filtro)
+
+  const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  // estados ficam no trecho claro da rampa: são fundo; os círculos (cores fortes) precisam se destacar
+  const RAMPA_UF = ['#e4defc', '#d2c9fa', '#c0b4f7', '#ad9ff4', '#9a87f0'];
+  const RAMPA_RGB = RAMPA_UF.map(hexRgb);
+  /** Cor contínua da rampa dos estados, t ∈ [0, 1]. */
+  function corRampa(t) {
+    const x = Math.max(0, Math.min(1, t)) * (RAMPA_RGB.length - 1);
+    const i = Math.min(RAMPA_RGB.length - 2, Math.floor(x));
+    const f = x - i;
+    const a = RAMPA_RGB[i]; const b = RAMPA_RGB[i + 1];
+    return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(',')})`;
+  }
+  // chegada do ponto: cresce com leve "respiro" (easeOutBack)
+  const surgir = (x) => { if (x <= 0) return 0; if (x >= 1) return 1; const c = 1.6; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
+  const suave = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);   // easeInOutCubic
+
+  function modeloMapa() {
+    const nM = st.fim - st.ini + 1;
+    const cels = D.celulas.filter((c) => passa(c));
     const pts = pontos(cels).sort((a, b) => b.n - a.n);
-    const porUf = somaPor((c) => D.locais[c[1]].uf, cels);
-    const maxUf = Math.max(1, ...porUf.values());
-    const maxP = Math.max(1, ...pts.map((p) => p.n));
-    const tot = pts.reduce((a, p) => a + p.n, 0);
-    const tam = (n) => 7 + 30 * Math.sqrt(n / maxP);
-    const nomeUf = Object.fromEntries(D.locais.map((l) => [l.uf, l.estado]));
+    const idx = new Map(pts.map((p, i) => [p.k, i]));
+    // acumulados por mês: índice 0 = antes do período, j+1 = até o mês j
+    const acP = pts.map(() => new Float64Array(nM + 1));
+    const acU = Object.fromEntries(UFS.map((u) => [u, new Float64Array(nM + 1)]));
+    const chegada = pts.map(() => Infinity);
+    cels.forEach((c) => {
+      const j = c[0] - st.ini + 1;
+      const i = idx.get(pontoDe(D.locais[c[1]]).k);
+      acP[i][j] += c[4];
+      if (j < chegada[i]) chegada[i] = j;
+      const u = D.locais[c[1]].uf;
+      if (acU[u]) acU[u][j] += c[4];
+    });
+    const acumular = (a) => { for (let j = 1; a && j <= nM; j++) a[j] += a[j - 1]; };
+    acP.forEach(acumular); Object.values(acU).forEach(acumular);
+    const tot = new Float64Array(nM + 1);
+    acP.forEach((a) => a.forEach((v, j) => { tot[j] += v; }));
+    return {
+      nM, pts, acP, acU, chegada, tot,
+      maxP: Math.max(1, ...pts.map((p) => p.n)),
+      maxUf: Math.max(1, ...UFS.map((u) => acU[u][nM])),
+      nomeUf: Object.fromEntries(D.locais.map((l) => [l.uf, l.estado])),
+      pos: nM, mesAnunciado: null,
+    };
+  }
 
-    const dado = (p) => ({
-      name: p.nome, value: [p.lon, p.lat, p.n], ponto: p,
-      symbolSize: tam(p.n),
-      itemStyle: { color: COR_ANO[p.recIni] || C.roxo, borderColor: '#fff', borderWidth: 1.5, opacity: 0.92 },
-    });
-    const dica = (p) => `<strong>${esc(p.nome)}${p.sub ? ` <small>(${esc(p.sub)})</small>` : ''} – ${p.uf}</strong><br>` +
-      `${fmt(p.n)} certificados<br>` +
-      `<span style="color:#5c5870">${dataBR(p.ini)} a ${dataBR(p.fim)}</span><br>` +
-      `<span style="color:#5c5870">Chegada no ${esc(D.recortes[p.recIni])} de execução</span>`;
+  // valor interpolado de uma série acumulada na posição pos ∈ [0, nM]
+  const valorEm = (a, pos) => { const i = Math.floor(pos); const f = pos - i; return i >= a.length - 1 ? a[a.length - 1] : a[i] + (a[i + 1] - a[i]) * f; };
 
-    const corUf = (v) => RAMPA[Math.min(RAMPA.length - 1, Math.floor(Math.sqrt(v / maxUf) * (RAMPA.length - 0.01)))];
-    const ufsMapa = Object.keys(nomeUf).concat(['AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT', 'PA', 'PB', 'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO', 'DF']);
-    graficos.gMapa.setOption({
-      geo: {
-        regions: [...new Set(ufsMapa)].map((uf) => {
-          const v = porUf.get(uf) || 0;
-          return { name: uf, itemStyle: { areaColor: v ? corUf(v) : C.semDado }, emphasis: { itemStyle: { areaColor: v ? C.lavanda : '#e4e0f3' } } };
-        }),
-      },
-      tooltip: {
-        formatter: (p) => {
-          if (p.seriesType === 'map') {
-            const v = porUf.get(p.name);
-            return `<strong>${esc(nomeUf[p.name] || p.name)}</strong><br>${v ? fmt(v) + ' certificados' : 'Sem atendimento no período'}`;
-          }
-          return dica(p.data.ponto);
-        },
-      },
-      series: [
-        {
-          type: 'map', geoIndex: 0,
-          data: [...new Set(ufsMapa)].map((uf) => ({ name: uf, value: porUf.get(uf) || 0 })),
-        },
-        {
-          type: 'scatter', coordinateSystem: 'geo', zlevel: 1,
-          data: pts.filter((p) => !novos.has(p.k)).map(dado),
-          label: {
-            show: true, position: 'right', fontSize: 11, fontWeight: 700, color: C.tinta, fontFamily: FONTE,
-            textBorderColor: '#fff', textBorderWidth: 3,
-            formatter: (p) => (p.data.ponto.n >= tot * 0.06 && !estreito() ? p.name : ''),
-          },
-          labelLayout: { hideOverlap: true },
-          emphasis: { scale: 1.15, itemStyle: { borderColor: C.tinta, borderWidth: 2 } },
-        },
-        {
-          type: 'effectScatter', coordinateSystem: 'geo', zlevel: 2,
-          rippleEffect: { scale: 3, brushType: 'stroke', number: 2 },
-          data: pts.filter((p) => novos.has(p.k)).map(dado),
-          label: { show: true, position: 'right', formatter: '{b}', fontSize: 12, fontWeight: 800, color: C.tinta, textBorderColor: '#fff', textBorderWidth: 3, fontFamily: FONTE },
-        },
-      ],
-    });
-    graficos.gMapa.off('click');
-    graficos.gMapa.on('click', (p) => {
-      if (animando) return;
-      if (p.seriesType === 'map') { if (porUf.has(p.name)) definir('uf', p.name); return; }
-      if (p.data && p.data.ponto) definir(...p.data.ponto.filtro);
-    });
+  function mapa() {
+    pararAnimacao();
+    M = modeloMapa();
+    graficos.gMapa.setOption({ geo: { layoutSize: estreito() ? '90%' : '98%' } });
+    quadro(M.nM, { animado: true });
 
     // legenda
-    const anos = [...new Set(pts.map((p) => p.recIni))].sort();
+    const anos = [...new Set(M.pts.map((p) => p.recIni))].sort();
     $('#legMapa').innerHTML =
       anos.map((r) => `<span><i style="background:${COR_ANO[r]}"></i>Chegada no ${esc(D.recortes[r])}</span>`).join('') +
-      `<span><i class="quad" style="background:linear-gradient(90deg,${RAMPA[0]},${RAMPA[RAMPA.length - 1]});width:44px"></i>Certificados por estado</span>`;
+      `<span><i class="quad" style="background:linear-gradient(90deg,${RAMPA_UF[0]},${RAMPA_UF[RAMPA_UF.length - 1]});width:44px"></i>Certificados por estado</span>`;
 
-    // linha do tempo
     const lt = $('#linhaTempo');
-    lt.min = st.ini; lt.max = st.fim; lt.value = ate;
+    lt.min = st.ini; lt.max = st.fim; lt.value = st.fim;
     lt.hidden = st.ini === st.fim;
-    $('#mapaMes').innerHTML = corteIdx != null
-      ? `${rotMesLongo(D.meses[ate])}<small>${fmt(tot)} certificados acumulados · ${pts.length} locais</small>`
-      : '';
+  }
+
+  /** Desenha o mapa na posição pos (0..nM). animado: deixa o ECharts fazer a transição. */
+  function quadro(pos, { animado = false } = {}) {
+    if (!M) return;
+    M.pos = pos;
+    const { pts, acP, acU, chegada, maxP, maxUf, nM } = M;
+    const fim = pos >= nM;
+    const mesAtual = Math.max(1, Math.ceil(pos - 1e-6));          // 1..nM
+    const total = valorEm(M.tot, pos);
+    const largo = !estreito();
+    const [t0, t1] = largo ? [7, 30] : [5, 21];                    // tamanho mín. e amplitude dos círculos
+
+    const dados = [];
+    const ondas = [];
+    let locais = 0;
+    pts.forEach((p, i) => {
+      const n = valorEm(acP[i], pos);
+      // fração da "chegada" (0→1 ao longo do primeiro mês do ponto)
+      const s = surgir((pos - (chegada[i] - 1)) / (semMovimento.matches ? 0.01 : 0.6));
+      if (n <= 0 || s <= 0) return;
+      locais += 1;
+      const tam = (t0 + t1 * Math.sqrt(n / maxP)) * s;
+      const novo = !fim && chegada[i] === mesAtual;
+      dados.push({
+        name: p.nome, value: [p.lon, p.lat, n], ponto: p, symbolSize: tam,
+        rotulo: novo || (n >= total * 0.06 && largo) ? p.nome : '',
+        itemStyle: { color: COR_ANO[p.recIni] || C.roxo, borderColor: '#fff', borderWidth: 2, opacity: 0.95 * Math.min(1, s * 1.5), shadowBlur: 6, shadowColor: 'rgba(29,25,30,.35)' },
+        ...(novo ? { label: { fontSize: 12, fontWeight: 800 } } : {}),
+      });
+      if (novo && !semMovimento.matches) ondas.push({ name: p.nome, value: [p.lon, p.lat], symbolSize: t0 + t1 * Math.sqrt(acP[i][mesAtual] / maxP), itemStyle: { color: COR_ANO[p.recIni] || C.roxo } });
+    });
+
+    const opt = {
+      animation: animado,
+      geo: {
+        regions: UFS.map((uf) => {
+          const v = valorEm(acU[uf], pos);
+          return { name: uf, itemStyle: { areaColor: v > 0 ? corRampa(Math.sqrt(v / maxUf)) : C.semDado }, emphasis: { itemStyle: { areaColor: v > 0 ? C.lavanda : '#e4e0f3' } } };
+        }),
+      },
+      series: [
+        { id: 'ufs', data: UFS.map((uf) => ({ name: uf, value: Math.round(valorEm(acU[uf], pos)) })) },
+        { id: 'pontos', data: dados },
+      ],
+    };
+    // as ondas só mudam quando o mês muda (recriá-las a cada quadro reiniciaria o efeito)
+    if (M.mesOndas !== (fim ? -1 : mesAtual)) {
+      M.mesOndas = fim ? -1 : mesAtual;
+      opt.series.push({ id: 'ondas', data: ondas });
+    }
+    graficos.gMapa.setOption(opt);
+
+    // rótulo do mês: o contador muda a cada quadro, o anúncio só uma vez por mês
+    const el = $('#mapaMes');
+    if (fim) { el.innerHTML = ''; M.mesAnunciado = null; }
+    else {
+      const mes = rotMesLongo(D.meses[st.ini + mesAtual - 1]);
+      el.innerHTML = `${mes}<small>${fmt(Math.round(total))} certificados acumulados · ${locais} ${locais === 1 ? 'local' : 'locais'}</small>`;
+      if (M.mesAnunciado !== mesAtual) { M.mesAnunciado = mesAtual; $('#mapaAnuncio').textContent = `${mes}: ${fmt(Math.round(valorEm(M.tot, mesAtual)))} certificados acumulados`; }
+    }
   }
 
   function zoomMapa(tipo) {
@@ -565,31 +657,55 @@
     else g.setOption({ geo: { zoom: Math.max(0.9, (geo.zoom || 1) * (tipo === '+' ? 1.6 : 1 / 1.6)) } });
   }
 
-  function animar() {
-    if (animando) { pararAnimacao(); mapa(); return; }
-    let m = st.ini;
-    const btn = $('#play');
-    btn.querySelector('span').textContent = 'Pausar';
-    btn.querySelector('svg').innerHTML = '<path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/>';
-    zoomMapa('br');
-    const passo = () => {
-      st.corte = m;
-      mapa(m);
-      m += 1;
-      if (m > st.fim) { pararAnimacao(false); }
+  /** Move a posição do mapa de forma contínua até "alvo" (em meses). */
+  function percorrer(alvo, msPorMes, { aoTerminar, tocando = false } = {}) {
+    if (animando) cancelAnimationFrame(animando.raf);
+    const de = M.pos;
+    const dist = Math.abs(alvo - de);
+    if (!dist) { quadro(alvo); if (aoTerminar) aoTerminar(); return; }
+    const dur = dist * msPorMes;
+    const linear = dist > 1.5;                // trajetória longa: ritmo constante; salto curto: suavizado
+    const t0 = performance.now();
+    const anim = { raf: 0, fim: aoTerminar, tocando };
+    animando = anim;
+    const passo = (agora) => {
+      if (animando !== anim) return;
+      const x = Math.min(1, (agora - t0) / dur);
+      let pos = de + (alvo - de) * (linear ? x : suave(x));
+      if (semMovimento.matches) pos = x >= 1 ? alvo : Math.floor(pos);   // sem interpolação, mês a mês
+      quadro(pos);
+      if (tocando) $('#linhaTempo').value = st.ini + Math.max(0, Math.ceil(pos - 1e-6) - 1);
+      if (x < 1) anim.raf = requestAnimationFrame(passo);
+      else { animando = null; if (anim.fim) anim.fim(); }
     };
-    passo();
-    animando = setInterval(passo, 900);
+    anim.raf = requestAnimationFrame(passo);
   }
 
-  function pararAnimacao(redesenhar) {
-    if (animando) clearInterval(animando);
-    animando = null;
+  function botaoPlay(tocando) {
     const btn = $('#play');
     if (!btn) return;
-    btn.querySelector('span').textContent = 'Ver a trajetória';
-    btn.querySelector('svg').innerHTML = '<path d="M7 4l13 8-13 8z" fill="currentColor"/>';
-    if (redesenhar) mapa();
+    btn.querySelector('span').textContent = tocando ? 'Pausar' : 'Ver a trajetória';
+    btn.setAttribute('aria-label', tocando ? 'Pausar a animação' : 'Animar a trajetória mês a mês');
+    btn.querySelector('svg').innerHTML = tocando
+      ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/>'
+      : '<path d="M7 4l13 8-13 8z" fill="currentColor"/>';
+  }
+
+  function animar() {
+    if (!M) return;
+    if (animando && animando.tocando) { pararAnimacao(); return; }   // pausa onde está
+    zoomMapa('br');
+    // recomeça do início se já estiver no fim; senão continua de onde parou
+    if (M.pos >= M.nM - 1e-6) { M.mesOndas = null; quadro(0); }
+    const msPorMes = semMovimento.matches ? 900 : Math.max(450, Math.min(950, 18000 / M.nM));
+    botaoPlay(true);
+    percorrer(M.nM, msPorMes, { tocando: true, aoTerminar: () => botaoPlay(false) });
+  }
+
+  function pararAnimacao() {
+    if (animando) cancelAnimationFrame(animando.raf);
+    animando = null;
+    botaoPlay(false);
   }
 
   // ------------------------------------------------------------------ itinerário
@@ -845,10 +961,9 @@
     $$('[data-zoom]').forEach((b) => b.addEventListener('click', () => zoomMapa(b.dataset.zoom)));
     $('#play').addEventListener('click', animar);
     $('#linhaTempo').addEventListener('input', (e) => {
+      if (!M) return;
       pararAnimacao();
-      const v = +e.target.value;
-      st.corte = v;
-      mapa(v === st.fim ? null : v);
+      percorrer(+e.target.value - st.ini + 1, 220);   // transição curta e suave até o mês escolhido
     });
 
     $('#itinerario').addEventListener('click', (e) => {
