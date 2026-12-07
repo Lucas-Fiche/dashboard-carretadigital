@@ -390,6 +390,15 @@
       series: [
         { id: 'ufs', type: 'map', geoIndex: 0, data: [] },
         {
+          // rotas tracejadas Brasília → 1º local de cada estado novo
+          id: 'rotas', type: 'lines', coordinateSystem: 'geo', polyline: true, zlevel: 1, z: 0, silent: true,
+          lineStyle: { color: C.roxoEscuro, width: 1.6, type: [6, 5], cap: 'round' }, data: [], animation: false,
+        },
+        {
+          id: 'carreta', type: 'scatter', coordinateSystem: 'geo', zlevel: 1, z: 5, silent: true,
+          symbolKeepAspect: true, data: [], animation: false,
+        },
+        {
           id: 'ondas', type: 'effectScatter', coordinateSystem: 'geo', zlevel: 1, z: 1, silent: true,
           rippleEffect: { scale: 3.2, brushType: 'stroke', number: 2, period: 2.4 },
           itemStyle: { opacity: 0 }, data: [], animation: false,
@@ -534,6 +543,31 @@
   const surgir = (x) => { if (x <= 0) return 0; if (x >= 1) return 1; const c = 1.6; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
   const suave = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);   // easeInOutCubic
 
+  // Trajetória da Carreta: como se todas saíssem de Brasília, a cada estado novo
+  // uma linha tracejada é desenhada até o 1º local atendido e a Carreta "viaja" por ela.
+  const ORIGEM = [-47.93, -15.78];                 // Brasília
+  const VIAGEM = 0.75;                             // fração do mês gasta na viagem
+  const IMG_CARRETA = { esq: 'image://assets/img/carreta-esq.webp', dir: 'image://assets/img/carreta-dir.webp' };
+  ['esq', 'dir'].forEach((l) => { const im = new Image(); im.src = `assets/img/carreta-${l}.webp`; });   // pré-carrega
+
+  /** Curva suave (Bézier quadrática) de a até b, em pontos [lon, lat]. */
+  function curvaRota(a, b, n = 48) {
+    const dx = b[0] - a[0]; const dy = b[1] - a[1];
+    const d = Math.hypot(dx, dy) || 1;
+    const c = [(a[0] + b[0]) / 2 - (dy / d) * d * 0.18, (a[1] + b[1]) / 2 + (dx / d) * d * 0.18];
+    return Array.from({ length: n + 1 }, (_, k) => {
+      const t = k / n; const u = 1 - t;
+      return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]];
+    });
+  }
+  /** Trecho inicial da curva até a fração f ∈ [0, 1] (termina exatamente no ponto f). */
+  function trechoRota(curva, f) {
+    const x = f * (curva.length - 1); const k = Math.floor(x); const r = x - k;
+    const fim = k >= curva.length - 1 ? curva[curva.length - 1]
+      : [curva[k][0] + (curva[k + 1][0] - curva[k][0]) * r, curva[k][1] + (curva[k + 1][1] - curva[k][1]) * r];
+    return curva.slice(0, k + 1).concat([fim]);
+  }
+
   function modeloMapa() {
     const nM = st.fim - st.ini + 1;
     const cels = D.celulas.filter((c) => passa(c));
@@ -553,19 +587,41 @@
     });
     const acumular = (a) => { for (let j = 1; a && j <= nM; j++) a[j] += a[j - 1]; };
     acP.forEach(acumular); Object.values(acU).forEach(acumular);
-    const tot = new Float64Array(nM + 1);
-    acP.forEach((a) => a.forEach((v, j) => { tot[j] += v; }));
+
+    // rotas: 1º local de cada estado (fora o DF, de onde a Carreta "sai")
+    const primeiro = new Map();
+    pts.forEach((p, i) => {
+      if (p.uf === 'DF' || !Number.isFinite(chegada[i])) return;
+      const r = primeiro.get(p.uf);
+      if (!r || chegada[i] < r.j || (chegada[i] === r.j && p.n > pts[r.i].n)) primeiro.set(p.uf, { uf: p.uf, j: chegada[i], i });
+    });
+    const rotas = [...primeiro.values()].map((r) => {
+      const dest = [pts[r.i].lon, pts[r.i].lat];
+      return { ...r, curva: curvaRota(ORIGEM, dest), lado: dest[0] < ORIGEM[0] ? 'esq' : 'dir' };
+    });
+    const ufNova = new Map(rotas.map((r) => [r.uf, r.j]));        // mês em que a Carreta chega ao estado
+    // locais que chegam junto com o estado novo esperam a Carreta terminar a viagem
+    const atraso = pts.map((p, i) => (ufNova.get(p.uf) === chegada[i] ? VIAGEM : 0));
+
     return {
-      nM, pts, acP, acU, chegada, tot,
+      nM, pts, acP, acU, chegada, rotas, ufNova, atraso,
+      mesesNovos: new Set(rotas.map((r) => r.j)),
       maxP: Math.max(1, ...pts.map((p) => p.n)),
       maxUf: Math.max(1, ...UFS.map((u) => acU[u][nM])),
       nomeUf: Object.fromEntries(D.locais.map((l) => [l.uf, l.estado])),
-      pos: nM, mesAnunciado: null,
+      pos: nM, mesAnunciado: null, rotasVistas: false,
     };
   }
 
   // valor interpolado de uma série acumulada na posição pos ∈ [0, nM]
   const valorEm = (a, pos) => { const i = Math.floor(pos); const f = pos - i; return i >= a.length - 1 ? a[a.length - 1] : a[i] + (a[i + 1] - a[i]) * f; };
+  /** No mês em que o estado é novo, os valores só começam a crescer quando a Carreta chega. */
+  function posAposViagem(pos, j) {
+    const x = pos - (j - 1);
+    if (!(x > 0 && x < 1)) return pos;
+    return x < VIAGEM ? j - 1 : j - 1 + (x - VIAGEM) / (1 - VIAGEM);
+  }
+  const posDoEstado = (uf, pos) => (M.ufNova.has(uf) ? posAposViagem(pos, M.ufNova.get(uf)) : pos);
 
   function mapa() {
     pararAnimacao();
@@ -589,49 +645,68 @@
   function quadro(pos, { animado = false } = {}) {
     if (!M) return;
     M.pos = pos;
-    const { pts, acP, acU, chegada, maxP, maxUf, nM } = M;
+    const { pts, acP, acU, chegada, atraso, maxP, maxUf, nM } = M;
     const fim = pos >= nM;
     const mesAtual = Math.max(1, Math.ceil(pos - 1e-6));          // 1..nM
-    const total = valorEm(M.tot, pos);
     const largo = !estreito();
     const [t0, t1] = largo ? [7, 30] : [5, 21];                    // tamanho mín. e amplitude dos círculos
 
-    const dados = [];
+    const vis = [];
     const ondas = [];
-    let locais = 0;
+    let total = 0;
     pts.forEach((p, i) => {
-      const n = valorEm(acP[i], pos);
-      // fração da "chegada" (0→1 ao longo do primeiro mês do ponto)
-      const s = surgir((pos - (chegada[i] - 1)) / (semMovimento.matches ? 0.01 : 0.6));
+      const n = valorEm(acP[i], atraso[i] ? posAposViagem(pos, chegada[i]) : pos);
+      // fração da "chegada" (0→1 logo depois que o local recebe a Carreta)
+      const s = surgir((pos - (chegada[i] - 1) - atraso[i]) / (semMovimento.matches ? 0.01 : 0.6));
       if (n <= 0 || s <= 0) return;
-      locais += 1;
-      const tam = (t0 + t1 * Math.sqrt(n / maxP)) * s;
-      const novo = !fim && chegada[i] === mesAtual;
-      dados.push({
-        name: p.nome, value: [p.lon, p.lat, n], ponto: p, symbolSize: tam,
-        // durante a trajetória os nomes ficam no painel de chegadas, não no mapa
-        rotulo: fim && largo && n >= total * 0.06 ? p.nome : '',
-        itemStyle: { color: COR_ANO[p.recIni] || C.roxo, borderColor: '#fff', borderWidth: 2, opacity: 0.95 * Math.min(1, s * 1.5), shadowBlur: 6, shadowColor: 'rgba(29,25,30,.35)' },
-      });
-      if (novo && !semMovimento.matches) ondas.push({ name: p.nome, value: [p.lon, p.lat], symbolSize: t0 + t1 * Math.sqrt(acP[i][mesAtual] / maxP), itemStyle: { color: COR_ANO[p.recIni] || C.roxo } });
+      total += n;
+      vis.push([p, i, n, s]);
+      if (!fim && chegada[i] === mesAtual && !semMovimento.matches) {
+        ondas.push({ name: p.nome, value: [p.lon, p.lat], symbolSize: t0 + t1 * Math.sqrt(acP[i][mesAtual] / maxP), itemStyle: { color: COR_ANO[p.recIni] || C.roxo } });
+      }
     });
+    const locais = vis.length;
+    const dados = vis.map(([p, i, n, s]) => ({
+      name: p.nome, value: [p.lon, p.lat, n], ponto: p, symbolSize: (t0 + t1 * Math.sqrt(n / maxP)) * s,
+      // durante a trajetória os nomes ficam no painel de chegadas, não no mapa
+      rotulo: fim && largo && n >= total * 0.06 ? p.nome : '',
+      itemStyle: { color: COR_ANO[p.recIni] || C.roxo, borderColor: '#fff', borderWidth: 2, opacity: 0.95 * Math.min(1, s * 1.5), shadowBlur: 6, shadowColor: 'rgba(29,25,30,.35)' },
+    }));
+
+    // rotas e Carreta em viagem
+    const linhas = [];
+    const carretas = [];
+    if (!fim || M.rotasVistas) {
+      const tam = largo ? [74, 40] : [44, 24];
+      M.rotas.forEach((r) => {
+        const u = fim ? 1 : Math.max(0, Math.min(1, (pos - (r.j - 1)) / VIAGEM));
+        if (u <= 0) return;
+        const viajando = u < 1;
+        const trecho = trechoRota(r.curva, suave(u));
+        linhas.push({ coords: trecho, lineStyle: { opacity: viajando ? 0.9 : 0.32, width: viajando ? 2.2 : 1.5 } });
+        if (viajando) carretas.push({ value: trecho[trecho.length - 1], symbol: IMG_CARRETA[r.lado], symbolSize: tam, symbolOffset: [0, -tam[1] * 0.42] });
+      });
+    }
 
     const opt = {
       animation: animado,
       geo: {
         regions: UFS.map((uf) => {
-          const v = valorEm(acU[uf], pos);
+          const v = valorEm(acU[uf], posDoEstado(uf, pos));
           return { name: uf, itemStyle: { areaColor: v > 0 ? corRampa(Math.sqrt(v / maxUf)) : C.semDado }, emphasis: { itemStyle: { areaColor: v > 0 ? C.lavanda : '#e4e0f3' } } };
         }),
       },
       series: [
-        { id: 'ufs', data: UFS.map((uf) => ({ name: uf, value: Math.round(valorEm(acU[uf], pos)) })) },
+        { id: 'ufs', data: UFS.map((uf) => ({ name: uf, value: Math.round(valorEm(acU[uf], posDoEstado(uf, pos))) })) },
+        { id: 'rotas', data: linhas },
+        { id: 'carreta', data: carretas },
         { id: 'pontos', data: dados },
       ],
     };
-    // as ondas só mudam quando o mês muda (recriá-las a cada quadro reiniciaria o efeito)
-    if (M.mesOndas !== (fim ? -1 : mesAtual)) {
-      M.mesOndas = fim ? -1 : mesAtual;
+    // as ondas só mudam quando o conjunto muda (recriá-las a cada quadro reiniciaria o efeito)
+    const chaveOndas = fim ? '' : `${mesAtual}:${ondas.length}`;
+    if (M.chaveOndas !== chaveOndas) {
+      M.chaveOndas = chaveOndas;
       opt.series.push({ id: 'ondas', data: ondas });
     }
     graficos.gMapa.setOption(opt);
@@ -650,8 +725,9 @@
       el.innerHTML = `${mes}<small>${fmt(Math.round(total))} certificados acumulados · ${locais} ${locais === 1 ? 'local' : 'locais'}</small>`;
       if (M.mesAnunciado !== mesAtual) {
         M.mesAnunciado = mesAtual;
+        const acum = pts.reduce((a, _, i) => a + acP[i][mesAtual], 0);
         const novos = pts.filter((_, i) => chegada[i] === mesAtual).map((p) => `${p.nome} (${p.uf})`);
-        $('#mapaAnuncio').textContent = `${mes}: ${fmt(Math.round(valorEm(M.tot, mesAtual)))} certificados acumulados` +
+        $('#mapaAnuncio').textContent = `${mes}: ${fmt(Math.round(acum))} certificados acumulados` +
           (novos.length ? `. Chegada da Carreta: ${novos.join(', ')}` : '');
       }
     }
@@ -660,9 +736,9 @@
   /** Painel de chegadas: cada nome entra quando o círculo surge e sai ~1,5 mês depois. */
   function chegadas(pos, fim) {
     const ul = $('#mapaChegadas');
-    const { pts, chegada } = M;
+    const { pts, chegada, atraso } = M;
     const vis = fim ? [] : pts.map((_, i) => i)
-      .filter((i) => pos >= chegada[i] - 0.95 && pos < chegada[i] + 1.5)
+      .filter((i) => pos >= chegada[i] - 0.95 + atraso[i] && pos < chegada[i] + 1.5)
       .sort((a, b) => chegada[a] - chegada[b] || pts[a].n - pts[b].n)
       .slice(estreito() ? -3 : -5);
     const chave = vis.join(',');
@@ -707,20 +783,36 @@
   }
 
   /** Move a posição do mapa de forma contínua até "alvo" (em meses). */
-  function percorrer(alvo, msPorMes, { aoTerminar, tocando = false } = {}) {
+  function percorrer(alvo, msPorMes, { aoTerminar, tocando = false, extra = null } = {}) {
     if (animando) cancelAnimationFrame(animando.raf);
     const de = M.pos;
     const dist = Math.abs(alvo - de);
     if (!dist) { quadro(alvo); if (aoTerminar) aoTerminar(); return; }
-    const dur = dist * msPorMes;
     const linear = dist > 1.5;                // trajetória longa: ritmo constante; salto curto: suavizado
+    // ritmo variável (só para frente): alguns meses duram mais (ex.: viagem a um estado novo)
+    const trechos = [];
+    let dur = dist * msPorMes;
+    if (extra && alvo > de) {
+      dur = 0;
+      for (let a = de; a < alvo - 1e-9;) {
+        const k = Math.floor(a + 1e-9);
+        const b = Math.min(alvo, k + 1);
+        const ms = (b - a) * (msPorMes + extra(k + 1));
+        trechos.push([a, b, dur, ms]);
+        dur += ms; a = b;
+      }
+    }
+    const posNoTempo = (ms) => {
+      for (const [a, b, ini, d] of trechos) if (ms <= ini + d) return a + (b - a) * ((ms - ini) / d);
+      return alvo;
+    };
     const t0 = performance.now();
     const anim = { raf: 0, fim: aoTerminar, tocando };
     animando = anim;
     const passo = (agora) => {
       if (animando !== anim) return;
       const x = Math.min(1, (agora - t0) / dur);
-      let pos = de + (alvo - de) * (linear ? x : suave(x));
+      let pos = trechos.length ? (x >= 1 ? alvo : posNoTempo(x * dur)) : de + (alvo - de) * (linear ? x : suave(x));
       if (semMovimento.matches) pos = x >= 1 ? alvo : Math.floor(pos);   // sem interpolação, mês a mês
       quadro(pos);
       if (tocando) $('#linhaTempo').value = st.ini + Math.max(0, Math.ceil(pos - 1e-6) - 1);
@@ -745,10 +837,13 @@
     if (animando && animando.tocando) { pararAnimacao(); return; }   // pausa onde está
     zoomMapa('br');
     // recomeça do início se já estiver no fim; senão continua de onde parou
-    if (M.pos >= M.nM - 1e-6) { M.mesOndas = null; quadro(0); }
+    if (M.pos >= M.nM - 1e-6) { M.chaveOndas = null; quadro(0); }
+    M.rotasVistas = true;
     const msPorMes = semMovimento.matches ? 900 : Math.max(450, Math.min(950, 18000 / M.nM));
+    // meses com estado novo duram mais, para dar tempo de ver a Carreta viajar
+    const extra = (j) => (!semMovimento.matches && M.mesesNovos.has(j) ? 1100 : 0);
     botaoPlay(true);
-    percorrer(M.nM, msPorMes, { tocando: true, aoTerminar: () => botaoPlay(false) });
+    percorrer(M.nM, msPorMes, { tocando: true, extra, aoTerminar: () => botaoPlay(false) });
   }
 
   function pararAnimacao() {
@@ -1042,7 +1137,9 @@
     $('#linhaTempo').addEventListener('input', (e) => {
       if (!M) return;
       pararAnimacao();
-      percorrer(+e.target.value - st.ini + 1, 220);   // transição curta e suave até o mês escolhido
+      const alvo = +e.target.value - st.ini + 1;
+      // transição curta e suave até o mês escolhido (saltos longos não passam de ~0,7 s)
+      percorrer(alvo, Math.min(220, 700 / Math.max(1, Math.abs(alvo - M.pos))));
     });
 
     $('#itinerario').addEventListener('click', (e) => {
