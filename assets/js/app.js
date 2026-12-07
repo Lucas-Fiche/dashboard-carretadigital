@@ -82,8 +82,6 @@
     });
     const at = new Date(D.meta.atualizado_em);
     $('#atualizado').textContent = `Atualizado em ${at.toLocaleDateString('pt-BR')}`;
-    $('#notaUnicos').textContent = fmt(D.meta.estudantes_unicos);
-    $('#notaFonte').textContent = D.meta.fonte;
   }
 
   // ------------------------------------------------------------------ URL
@@ -475,7 +473,7 @@
     });
     ABAS.forEach((a) => { document.getElementById(`aba-${a}`).hidden = a !== aba; });
     const nome = $(`#tab-${aba}`).textContent;
-    document.title = `${nome} — Carreta Digital — Painel de Resultados`;
+    document.title = `${nome} | Carreta Digital`;
   }
 
   function trocarAba(aba, { focarTab = false } = {}) {
@@ -509,8 +507,6 @@
     $('#kRa').textContent = fmt(ras.size);
     $('#kEsc').textContent = fmt(escs.size);
     $('#kCur').textContent = fmt(cursosN.size);
-    const top = [...cursosN.entries()].sort((a, b) => b[1] - a[1])[0];
-    $('#kCurSub').textContent = top ? `mais concluído: ${curto(D.cursos[top[0]])}` : '';
   }
 
   // ------------------------------------------------------------------ mapa
@@ -948,7 +944,37 @@
   }
 
   // ------------------------------------------------------------------ eventos
+  /** Setas nas bordas da barra de abas quando nem todas cabem (celular). */
+  function setasAbas() {
+    const wrap = $('.abas');
+    const box = $('.abas__inner');
+    const atualizarSetas = () => {
+      const max = box.scrollWidth - box.clientWidth;
+      wrap.classList.toggle('rolavel', max > 4);
+      wrap.classList.toggle('tem-esq', max > 4 && box.scrollLeft > 4);
+      wrap.classList.toggle('tem-dir', max > 4 && box.scrollLeft < max - 4);
+    };
+    box.addEventListener('scroll', atualizarSetas, { passive: true });
+    new ResizeObserver(atualizarSetas).observe(box);
+    $$('.abas__seta').forEach((b) => b.addEventListener('click', () => {
+      box.scrollBy({ left: +b.dataset.rolar * box.clientWidth * 0.6 });
+    }));
+    atualizarSetas();
+    // na primeira visita, as abas "espiam" para o lado, mostrando que dá para deslizar
+    let jaViu = false;
+    try { jaViu = localStorage.getItem('abasDica') === '1'; localStorage.setItem('abasDica', '1'); } catch (e) { /* sem armazenamento */ }
+    if (!jaViu && box.scrollWidth > box.clientWidth + 4 && box.scrollLeft === 0 &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setTimeout(() => {
+        if (box.scrollLeft !== 0) return;
+        box.scrollTo({ left: 64 });
+        setTimeout(() => box.scrollTo({ left: 0 }), 700);
+      }, 900);
+    }
+  }
+
   function ligarEventos() {
+    setasAbas();
     const painel = $('#painelFiltros');
     const abrir = (sim) => {
       painel.classList.toggle('aberto', sim);

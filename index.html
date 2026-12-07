@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Carreta Digital — Painel de Resultados</title>
+  <title>Painel de resultados | Carreta Digital</title>
   <meta name="description" content="Painel de resultados do projeto Carreta Digital: certificados, municípios atendidos, cursos e perfil dos participantes.">
   <meta name="theme-color" content="#5738E8">
   <link rel="icon" type="image/png" href="assets/img/logo-carreta-digital.png">
@@ -31,6 +31,7 @@
   <!-- Filtros -->
   <div class="filtros" id="filtros">
     <div class="abas">
+      <button class="abas__seta abas__seta--esq" type="button" tabindex="-1" aria-hidden="true" data-rolar="-1"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="abas__inner" role="tablist" aria-label="Seções do painel">
         <button class="aba-btn" role="tab" id="tab-geral" aria-controls="aba-geral" aria-selected="true" data-aba="geral">Visão geral</button>
         <button class="aba-btn" role="tab" id="tab-mapa" aria-controls="aba-mapa" aria-selected="false" tabindex="-1" data-aba="mapa">Mapa</button>
@@ -39,6 +40,7 @@
         <button class="aba-btn" role="tab" id="tab-perfil" aria-controls="aba-perfil" aria-selected="false" tabindex="-1" data-aba="perfil">Perfil</button>
         <button class="aba-btn" role="tab" id="tab-sobre" aria-controls="aba-sobre" aria-selected="false" tabindex="-1" data-aba="sobre">Sobre os dados</button>
       </div>
+      <button class="abas__seta abas__seta--dir" type="button" tabindex="-1" aria-hidden="true" data-rolar="1"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
     <div class="filtros__inner">
       <button class="filtros__abrir" id="abrirFiltros" aria-expanded="false" aria-controls="painelFiltros">
@@ -91,8 +93,8 @@
         <article class="kpi"><h3>Estados</h3><p class="kpi__valor" id="kUf">—</p><p class="kpi__sub" id="kUfSub"></p></article>
         <article class="kpi"><h3>Municípios</h3><p class="kpi__valor" id="kMun">—</p><p class="kpi__sub">DF contado como Brasília</p></article>
         <article class="kpi"><h3>RAs do DF</h3><p class="kpi__valor" id="kRa">—</p><p class="kpi__sub">Regiões Administrativas de Brasília</p></article>
-        <article class="kpi"><h3>Escolas e locais</h3><p class="kpi__valor" id="kEsc">—</p><p class="kpi__sub">de atendimento</p></article>
-        <article class="kpi"><h3>Cursos</h3><p class="kpi__valor" id="kCur">—</p><p class="kpi__sub" id="kCurSub"></p></article>
+        <article class="kpi"><h3>Escolas e locais</h3><p class="kpi__valor" id="kEsc">—</p><p class="kpi__sub">atendidos</p></article>
+        <article class="kpi"><h3>Cursos</h3><p class="kpi__valor" id="kCur">—</p><p class="kpi__sub">concluídos</p></article>
       </div>
 
       <div class="bloco">
@@ -264,12 +266,10 @@
       <div class="nota">
         <h2 id="tNota">Sobre os dados</h2>
         <ul>
-          <li><strong>Fonte:</strong> <span id="notaFonte">base de dados do projeto Carreta Digital</span>.</li>
-          <li><strong>Certificados</strong> = conclusões de curso registradas (uma linha da base). Um mesmo estudante pode ter concluído mais de um curso. Estudantes únicos estimados na base completa: <strong id="notaUnicos">—</strong>.</li>
+          <li><strong>Fonte:</strong> Base de dados do projeto Carreta Digital.</li>
           <li><strong>Período</strong> considera a data de conclusão do curso.</li>
           <li><strong>Distrito Federal:</strong> como o DF não tem municípios, todas as localidades contam como <strong>Brasília</strong> no total de municípios. As Regiões Administrativas aparecem em um campo próprio (ex.: Asa Norte e Asa Sul → RA Plano Piloto).</li>
-          <li><strong>Atualização:</strong> os dados são lidos da planilha do projeto todos os dias pela manhã.</li>
-          <li>Nenhum dado pessoal é publicado neste painel: apenas totais agregados. A <a href="https://github.com/Lucas-Fiche/dashboard-carretadigital/blob/main/docs/CONFERENCIA_DE_DADOS.md" target="_blank" rel="noopener">conferência completa dos números</a> está disponível.</li>
+          <li><strong>Atualização:</strong> os dados são atualizados diariamente.</li>
           <li><strong>Acessibilidade:</strong> todos os gráficos têm a opção <em>Ver tabela</em>. Use as setas ← → do teclado para trocar de aba.</li>
         </ul>
       </div>

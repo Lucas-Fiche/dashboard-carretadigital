@@ -77,12 +77,27 @@ small { font-weight: 500; color: var(--tinta-2); }
 }
 
 /* ------------------------------------------------------------------ abas */
-.abas { border-bottom: 1px solid var(--linha); }
+.abas { position: relative; border-bottom: 1px solid var(--linha); }
 .abas__inner {
   max-width: 1320px; margin: 0 auto; padding: 0 24px;
-  display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  display: flex; gap: 8px;
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-behavior: smooth;
 }
+/* setas que indicam (e rolam) as abas escondidas — só aparecem quando há o que rolar */
+.abas__seta {
+  display: none; position: absolute; top: 0; bottom: 0; z-index: 1; width: 52px; padding: 0 6px;
+  align-items: center; border: 0; color: var(--roxo); cursor: pointer;
+  opacity: 0; pointer-events: none; transition: opacity .2s ease;
+}
+.abas__seta svg { width: 28px; height: 28px; padding: 5px; border-radius: 50%; background: var(--lavanda-clara); box-shadow: 0 2px 8px rgba(31, 22, 80, .15); }
+.abas__seta--esq { left: 0; justify-content: flex-start; background: linear-gradient(270deg, rgba(255, 255, 255, 0), #fff 55%); }
+.abas__seta--dir { right: 0; justify-content: flex-end; background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff 55%); }
+.abas.rolavel .abas__seta { display: flex; }
+.abas.tem-esq .abas__seta--esq, .abas.tem-dir .abas__seta--dir { opacity: 1; pointer-events: auto; }
 .abas__inner::-webkit-scrollbar { display: none; }
+/* centraliza sem cortar a 1ª aba quando não cabem todas (margens auto viram 0) */
+.abas__inner > .aba-btn:first-child { margin-left: auto; }
+.abas__inner > .aba-btn:last-child { margin-right: auto; }
 .aba-btn {
   flex: none; position: relative; border: 0; background: none; cursor: pointer;
   min-height: 48px; padding: 0 16px; font-size: .9rem; font-weight: 700; color: var(--tinta-2); white-space: nowrap;
@@ -312,10 +327,8 @@ select.ativo { border-color: var(--roxo); background-color: var(--lavanda-clara)
   /* sem backdrop-filter: ele faria o painel "fixed" se prender à barra em vez da tela */
   .filtros { backdrop-filter: none; -webkit-backdrop-filter: none; background: #fff; }
   .filtros__inner { padding: 8px 16px; display: flex; align-items: center; gap: 10px; }
-  .abas__inner { padding: 0 8px; }
+  .abas__inner { padding: 0 8px; gap: 4px; }
   .aba-btn { padding: 0 12px; font-size: .85rem; min-height: 46px; }
-  /* indica que há mais abas para o lado */
-  .abas__inner { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); padding-right: 40px; }
   .atalhos { grid-template-columns: 1fr; gap: 10px; }
   .filtros__abrir {
     display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; flex: none;
