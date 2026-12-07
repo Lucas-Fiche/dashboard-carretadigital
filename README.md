@@ -2,7 +2,7 @@
 
 Dashboard público do projeto **Carreta Digital** (Ministério das Comunicações + RBCIP). Ele substitui o relatório do Looker Studio e funciona no computador e no celular.
 
-**O que o painel mostra**
+**O que o painel mostra** — organizado em abas (*Visão geral*, *Mapa*, *Municípios e estados*, *Cursos e escolas*, *Perfil* e *Sobre os dados*). Dá para trocar de aba pelo teclado com as setas ← →, e o endereço da página guarda a aba e os filtros (`?aba=mapa&uf=MA`), então o botão *voltar* do navegador e links compartilhados funcionam.
 
 - **Por onde a Carreta passou:** mapa do Brasil com os municípios atendidos no período escolhido. O botão **Ver a trajetória** anima a passagem mês a mês, e a linha do tempo abaixo do mapa permite parar em qualquer mês. Ao lado fica o **itinerário**, com os locais em ordem de chegada e o período das turmas.
 - **Indicadores:** certificados, estados, municípios, Regiões Administrativas do DF, escolas e cursos.

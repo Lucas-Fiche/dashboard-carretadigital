@@ -44,8 +44,10 @@
   let D = null;              // dados
   const st = {               // estado dos filtros
     ini: 0, fim: 0, rec: '', regiao: '', uf: '', mun: '', ra: '', curso: '',
-    df: 'brasilia', evol: 'mensal', corte: null,
+    df: 'brasilia', evol: 'mensal', corte: null, aba: 'geral',
   };
+  const ABAS = ['geral', 'mapa', 'territorio', 'cursos', 'perfil', 'sobre'];
+  let ctx = null;            // resultado da última filtragem
   const graficos = {};
   const tabelas = {};
   let animando = null;
@@ -62,6 +64,7 @@
     montarFiltros();
     montarGraficos();
     ligarEventos();
+    mostrarAba(st.aba);
     atualizar();
   }).catch((e) => {
     console.error(e);
@@ -91,9 +94,10 @@
     const ano = D.recortes.indexOf(p.get('ano')); if (ano >= 0) st.rec = String(ano);
     ['regiao', 'uf', 'mun', 'ra'].forEach((k) => { if (p.get(k)) st[k] = p.get(k); });
     const cu = D.cursos.indexOf(p.get('curso')); if (cu >= 0) st.curso = String(cu);
-    if (p.get('df') === 'ra') st.df = 'ra';
+    st.df = p.get('df') === 'ra' ? 'ra' : 'brasilia';
+    st.aba = ABAS.includes(p.get('aba')) ? p.get('aba') : 'geral';
   }
-  function gravarURL() {
+  function paramsURL() {
     const p = new URLSearchParams();
     if (st.ini !== 0) p.set('de', D.meses[st.ini]);
     if (st.fim !== D.meses.length - 1) p.set('ate', D.meses[st.fim]);
@@ -101,8 +105,14 @@
     ['regiao', 'uf', 'mun', 'ra'].forEach((k) => { if (st[k]) p.set(k, st[k]); });
     if (st.curso !== '') p.set('curso', D.cursos[+st.curso]);
     if (st.df === 'ra') p.set('df', 'ra');
-    const q = p.toString();
-    history.replaceState(null, '', q ? `?${q}` : location.pathname);
+    if (st.aba !== 'geral') p.set('aba', st.aba);
+    return p.toString();
+  }
+  function gravarURL(novaEntrada) {
+    const q = paramsURL();
+    const url = q ? `?${q}` : location.pathname;
+    if (novaEntrada) history.pushState(null, '', url);
+    else history.replaceState(null, '', url);
   }
 
   // ------------------------------------------------------------------ filtros
@@ -391,15 +401,50 @@
     const cels = [];
     D.celulas.forEach((c, i) => { if (passa(c)) { mask[i] = 1; cels.push(c); } });
     const total = cels.reduce((a, c) => a + c[4], 0);
+    ctx = { cels, mask, total };
+    desenharAba();
+  }
 
-    indicadores(cels, mask, total);
-    mapa();
-    itinerario(cels);
-    evolucao(cels);
-    onde(cels, total);
-    cursos(cels, total);
-    perfil(mask, total);
-    escolas(mask);
+  // ------------------------------------------------------------------ abas
+  // Só a aba visível é desenhada: gráficos em painel oculto não têm tamanho.
+  function desenharAba() {
+    if (!ctx) return;
+    const { cels, mask, total } = ctx;
+    const painel = document.getElementById(`aba-${st.aba}`);
+    $$('.grafico', painel).forEach((el) => graficos[el.id] && graficos[el.id].resize());
+    switch (st.aba) {
+      case 'geral': indicadores(cels, mask, total); evolucao(cels); regioes(cels, total); break;
+      case 'mapa': mapa(); itinerario(cels); break;
+      case 'territorio': onde(cels, total); break;
+      case 'cursos': cursos(cels, total); escolas(mask); break;
+      case 'perfil': perfil(mask, total); break;
+      default: break;
+    }
+  }
+
+  function mostrarAba(aba) {
+    st.aba = aba;
+    $$('[role="tab"]').forEach((t) => {
+      const ativa = t.dataset.aba === aba;
+      t.setAttribute('aria-selected', ativa);
+      t.tabIndex = ativa ? 0 : -1;
+      if (ativa) t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+    ABAS.forEach((a) => { document.getElementById(`aba-${a}`).hidden = a !== aba; });
+    const nome = $(`#tab-${aba}`).textContent;
+    document.title = `${nome} — Carreta Digital — Painel de Resultados`;
+  }
+
+  function trocarAba(aba, { focarTab = false } = {}) {
+    if (aba === st.aba) return;
+    pararAnimacao();
+    mostrarAba(aba);
+    gravarURL(true);
+    desenharAba();
+    if (focarTab) $(`#tab-${aba}`).focus();
+    // leva o topo da aba para logo abaixo da barra fixa, se a página estiver rolada
+    const topo = $('#conteudo').getBoundingClientRect().top + window.scrollY - $('#filtros').offsetHeight - 8;
+    if (window.scrollY > topo) window.scrollTo({ top: Math.max(0, topo) });
   }
 
   // ------------------------------------------------------------------ indicadores
@@ -670,7 +715,9 @@
     tabela('ra', ['Região Administrativa', 'Código', 'Certificados', '% do DF', 'Como aparece na base'],
       porRa.map(([ra, v]) => [ra, codRa[ra] || '—', fmt(v), pct(v, totDf), (bairros[ra] || [ra]).join(', ')]));
 
-    // regiões
+  }
+
+  function regioes(cels, total) {
     const porReg = [...somaPor((c) => D.locais[c[1]].regiao, cels).entries()].sort((a, b) => b[1] - a[1]);
     barrasH('gRegiao', porReg.map(([r, v]) => ({ nome: r, valor: v })), { total, onClick: (it) => definir('regiao', it.nome) });
     tabela('regiao', ['Região', 'Certificados', '%'], porReg.map(([r, v]) => [r, fmt(v), pct(v, total)]));
@@ -766,9 +813,34 @@
     $$('[data-evol]').forEach((b) => b.addEventListener('click', () => {
       st.evol = b.dataset.evol;
       $$('[data-evol]').forEach((x) => x.setAttribute('aria-pressed', x === b));
-      evolucao(D.celulas.filter((c) => passa(c)));
+      if (ctx) evolucao(ctx.cels);
     }));
     $$('[data-df]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.df === st.df));
+
+    // abas: clique, setas, Home/End (padrão WAI-ARIA de abas)
+    const tabs = $$('[role="tab"]');
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => trocarAba(t.dataset.aba));
+      t.addEventListener('keydown', (e) => {
+        let k = null;
+        if (e.key === 'ArrowRight') k = (i + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') k = (i - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') k = 0;
+        else if (e.key === 'End') k = tabs.length - 1;
+        if (k == null) return;
+        e.preventDefault();
+        trocarAba(tabs[k].dataset.aba, { focarTab: true });
+      });
+    });
+    $$('[data-ir]').forEach((b) => b.addEventListener('click', () => trocarAba(b.dataset.ir, { focarTab: true })));
+    window.addEventListener('popstate', () => {
+      pararAnimacao();
+      limparFiltros();
+      lerURL();
+      $$('[data-df]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.df === st.df));
+      mostrarAba(st.aba);
+      atualizar();
+    });
 
     $$('[data-zoom]').forEach((b) => b.addEventListener('click', () => zoomMapa(b.dataset.zoom)));
     $('#play').addEventListener('click', animar);

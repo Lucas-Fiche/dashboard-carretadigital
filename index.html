@@ -30,6 +30,16 @@
 
   <!-- Filtros -->
   <div class="filtros" id="filtros">
+    <div class="abas">
+      <div class="abas__inner" role="tablist" aria-label="Seções do painel">
+        <button class="aba-btn" role="tab" id="tab-geral" aria-controls="aba-geral" aria-selected="true" data-aba="geral">Visão geral</button>
+        <button class="aba-btn" role="tab" id="tab-mapa" aria-controls="aba-mapa" aria-selected="false" tabindex="-1" data-aba="mapa">Mapa</button>
+        <button class="aba-btn" role="tab" id="tab-territorio" aria-controls="aba-territorio" aria-selected="false" tabindex="-1" data-aba="territorio">Municípios e estados</button>
+        <button class="aba-btn" role="tab" id="tab-cursos" aria-controls="aba-cursos" aria-selected="false" tabindex="-1" data-aba="cursos">Cursos e escolas</button>
+        <button class="aba-btn" role="tab" id="tab-perfil" aria-controls="aba-perfil" aria-selected="false" tabindex="-1" data-aba="perfil">Perfil</button>
+        <button class="aba-btn" role="tab" id="tab-sobre" aria-controls="aba-sobre" aria-selected="false" tabindex="-1" data-aba="sobre">Sobre os dados</button>
+      </div>
+    </div>
     <div class="filtros__inner">
       <button class="filtros__abrir" id="abrirFiltros" aria-expanded="false" aria-controls="painelFiltros">
         <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M3 5h18M6 12h12M10 19h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
@@ -69,22 +79,55 @@
 
   <main id="conteudo" class="conteudo">
 
-    <!-- Indicadores -->
-    <section class="kpis" aria-label="Indicadores principais">
-      <article class="kpi kpi--destaque">
-        <h2>Certificados emitidos</h2>
-        <p class="kpi__valor" id="kCert">—</p>
-        <p class="kpi__sub" id="kCertSub"></p>
-      </article>
-      <article class="kpi"><h2>Estados</h2><p class="kpi__valor" id="kUf">—</p><p class="kpi__sub" id="kUfSub"></p></article>
-      <article class="kpi"><h2>Municípios</h2><p class="kpi__valor" id="kMun">—</p><p class="kpi__sub">DF contado como Brasília</p></article>
-      <article class="kpi"><h2>RAs do DF</h2><p class="kpi__valor" id="kRa">—</p><p class="kpi__sub">Regiões Administrativas de Brasília</p></article>
-      <article class="kpi"><h2>Escolas e locais</h2><p class="kpi__valor" id="kEsc">—</p><p class="kpi__sub">de atendimento</p></article>
-      <article class="kpi"><h2>Cursos</h2><p class="kpi__valor" id="kCur">—</p><p class="kpi__sub" id="kCurSub"></p></article>
+    <!-- ============================================================ VISÃO GERAL -->
+    <section class="aba" id="aba-geral" role="tabpanel" aria-labelledby="tab-geral" tabindex="-1">
+      <h2 class="sr-only">Visão geral</h2>
+      <div class="kpis" role="group" aria-label="Indicadores principais">
+        <article class="kpi kpi--destaque">
+          <h3>Certificados emitidos</h3>
+          <p class="kpi__valor" id="kCert">—</p>
+          <p class="kpi__sub" id="kCertSub"></p>
+        </article>
+        <article class="kpi"><h3>Estados</h3><p class="kpi__valor" id="kUf">—</p><p class="kpi__sub" id="kUfSub"></p></article>
+        <article class="kpi"><h3>Municípios</h3><p class="kpi__valor" id="kMun">—</p><p class="kpi__sub">DF contado como Brasília</p></article>
+        <article class="kpi"><h3>RAs do DF</h3><p class="kpi__valor" id="kRa">—</p><p class="kpi__sub">Regiões Administrativas de Brasília</p></article>
+        <article class="kpi"><h3>Escolas e locais</h3><p class="kpi__valor" id="kEsc">—</p><p class="kpi__sub">de atendimento</p></article>
+        <article class="kpi"><h3>Cursos</h3><p class="kpi__valor" id="kCur">—</p><p class="kpi__sub" id="kCurSub"></p></article>
+      </div>
+
+      <div class="bloco">
+        <div class="bloco__cab">
+          <div>
+            <h3 class="bloco__titulo" id="tEvol">Certificados ao longo do tempo</h3>
+            <p class="bloco__desc">Conclusões de curso por mês, por ano de execução do projeto.</p>
+          </div>
+          <div class="seg" role="group" aria-label="Tipo de visão">
+            <button class="seg__btn" data-evol="mensal" aria-pressed="true">Mensal</button>
+            <button class="seg__btn" data-evol="acum" aria-pressed="false">Acumulado</button>
+          </div>
+        </div>
+        <div class="cartao" data-tabela="evol">
+          <div class="cartao__barra"><div class="legenda" id="legEvol"></div><button class="btn-tabela" data-alvo="evol">Ver tabela</button></div>
+          <div id="gEvol" class="grafico grafico--medio" role="img" aria-labelledby="tEvol"></div>
+        </div>
+      </div>
+
+      <div class="cartao" data-tabela="regiao">
+        <div class="cartao__barra"><h3 id="tRegiao">Regiões do Brasil</h3><button class="btn-tabela" data-alvo="regiao">Ver tabela</button></div>
+        <p class="cartao__desc">Certificados por macrorregião (IBGE). Clique para filtrar.</p>
+        <div id="gRegiao" class="grafico grafico--medio" role="img" aria-labelledby="tRegiao"></div>
+      </div>
+
+      <nav class="atalhos" aria-label="Explorar o painel">
+        <button class="atalho" data-ir="mapa"><strong>Por onde a Carreta passou</strong><span>Mapa, trajetória mês a mês e itinerário</span></button>
+        <button class="atalho" data-ir="territorio"><strong>Municípios e estados</strong><span>Rankings e Distrito Federal por Região Administrativa</span></button>
+        <button class="atalho" data-ir="cursos"><strong>Cursos e escolas</strong><span>Cursos concluídos e escolas atendidas</span></button>
+        <button class="atalho" data-ir="perfil"><strong>Perfil dos participantes</strong><span>Sexo, idade, PcD, cor/raça e série escolar</span></button>
+      </nav>
     </section>
 
-    <!-- Mapa -->
-    <section class="bloco" aria-labelledby="tMapa">
+    <!-- ============================================================ MAPA -->
+    <section class="aba" id="aba-mapa" role="tabpanel" aria-labelledby="tab-mapa" tabindex="-1" hidden>
       <div class="bloco__cab">
         <div>
           <h2 id="tMapa">Por onde a Carreta Digital passou</h2>
@@ -112,40 +155,32 @@
             </div>
           </div>
           <div class="mapa__mes" id="mapaMes" aria-live="polite"></div>
-          <div id="gMapa" class="grafico grafico--mapa" role="img" aria-label="Mapa do Brasil com os locais atendidos"></div>
+          <div id="gMapa" class="grafico grafico--mapa" role="img" aria-label="Mapa do Brasil com os locais atendidos. A lista ao lado (Itinerário) traz os mesmos locais em texto."></div>
           <div class="legenda" id="legMapa"></div>
-          <input type="range" id="linhaTempo" class="linha-tempo" min="0" max="0" value="0" aria-label="Linha do tempo">
+          <input type="range" id="linhaTempo" class="linha-tempo" min="0" max="0" value="0" aria-label="Linha do tempo: mês exibido no mapa">
         </div>
 
         <div class="cartao cartao--itinerario">
           <h3>Itinerário <small id="itiQtd"></small></h3>
-          <p class="cartao__desc">Locais em ordem de chegada da Carreta, com o período das turmas concluídas.</p>
+          <p class="cartao__desc">Locais em ordem de chegada da Carreta, com o período das turmas concluídas. Clique para filtrar.</p>
           <ol class="itinerario" id="itinerario"></ol>
         </div>
       </div>
     </section>
 
-    <!-- Evolução -->
-    <section class="bloco" aria-labelledby="tEvol">
+    <!-- ============================================================ TERRITÓRIO -->
+    <section class="aba" id="aba-territorio" role="tabpanel" aria-labelledby="tab-territorio" tabindex="-1" hidden>
       <div class="bloco__cab">
         <div>
-          <h2 id="tEvol">Certificados ao longo do tempo</h2>
-          <p class="bloco__desc">Conclusões de curso por mês, por ano de execução do projeto.</p>
+          <h2 id="tOnde">Municípios e estados</h2>
+          <p class="bloco__desc">Onde estão os certificados. Clique em uma barra para filtrar.</p>
         </div>
-        <div class="seg" role="group" aria-label="Tipo de visão">
-          <button class="seg__btn" data-evol="mensal" aria-pressed="true">Mensal</button>
-          <button class="seg__btn" data-evol="acum" aria-pressed="false">Acumulado</button>
+        <div class="seg" role="group" aria-label="Como mostrar o Distrito Federal">
+          <span class="seg__rotulo">DF:</span>
+          <button class="seg__btn" data-df="brasilia" aria-pressed="true">Brasília</button>
+          <button class="seg__btn" data-df="ra" aria-pressed="false">Regiões Administrativas</button>
         </div>
       </div>
-      <div class="cartao" data-tabela="evol">
-        <div class="cartao__barra"><div class="legenda" id="legEvol"></div><button class="btn-tabela" data-alvo="evol">Ver tabela</button></div>
-        <div id="gEvol" class="grafico grafico--medio"></div>
-      </div>
-    </section>
-
-    <!-- Onde -->
-    <section class="bloco" aria-labelledby="tOnde">
-      <div class="bloco__cab"><div><h2 id="tOnde">Onde estão os certificados</h2></div></div>
       <div class="grade grade--2">
         <div class="cartao" data-tabela="mun">
           <div class="cartao__barra">
@@ -153,76 +188,37 @@
             <button class="btn-tabela" data-alvo="mun">Ver tabela</button>
           </div>
           <p class="cartao__desc" id="descMun">Clique em uma barra para filtrar.</p>
-          <div id="gMun" class="grafico grafico--alto"></div>
+          <div id="gMun" class="grafico grafico--alto" role="img" aria-labelledby="tMun"></div>
         </div>
         <div class="coluna">
           <div class="cartao" data-tabela="uf">
-            <div class="cartao__barra"><h3>Estados</h3><button class="btn-tabela" data-alvo="uf">Ver tabela</button></div>
-            <div id="gUf" class="grafico grafico--medio"></div>
+            <div class="cartao__barra"><h3 id="tUf">Estados</h3><button class="btn-tabela" data-alvo="uf">Ver tabela</button></div>
+            <div id="gUf" class="grafico grafico--medio" role="img" aria-labelledby="tUf"></div>
           </div>
           <div class="cartao" data-tabela="ra">
-            <div class="cartao__barra"><h3>Distrito Federal por Região Administrativa</h3><button class="btn-tabela" data-alvo="ra">Ver tabela</button></div>
+            <div class="cartao__barra"><h3 id="tRa">Distrito Federal por Região Administrativa</h3><button class="btn-tabela" data-alvo="ra">Ver tabela</button></div>
             <p class="cartao__desc">O DF não é dividido em municípios: no total de municípios ele conta como <strong>Brasília</strong>. Aqui, o detalhe por Região Administrativa.</p>
-            <div id="gRa" class="grafico grafico--pequeno"></div>
+            <div id="gRa" class="grafico grafico--pequeno" role="img" aria-labelledby="tRa"></div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Cursos -->
-    <section class="bloco" aria-labelledby="tCursos">
-      <div class="grade grade--2">
-        <div class="cartao" data-tabela="curso">
-          <div class="cartao__barra"><h3 id="tCursos">Cursos</h3><button class="btn-tabela" data-alvo="curso">Ver tabela</button></div>
-          <p class="cartao__desc">Certificados por curso. Clique para filtrar.</p>
-          <div id="gCurso" class="grafico grafico--medio"></div>
-        </div>
-        <div class="cartao" data-tabela="regiao">
-          <div class="cartao__barra"><h3>Regiões do Brasil</h3><button class="btn-tabela" data-alvo="regiao">Ver tabela</button></div>
-          <p class="cartao__desc">Certificados por macrorregião (IBGE).</p>
-          <div id="gRegiao" class="grafico grafico--medio"></div>
-        </div>
+    <!-- ============================================================ CURSOS E ESCOLAS -->
+    <section class="aba" id="aba-cursos" role="tabpanel" aria-labelledby="tab-cursos" tabindex="-1" hidden>
+      <div class="bloco__cab"><div><h2>Cursos e escolas</h2><p class="bloco__desc">Certificados por curso e por escola ou local de atendimento.</p></div></div>
+      <div class="cartao" data-tabela="curso">
+        <div class="cartao__barra"><h3 id="tCursos">Cursos</h3><button class="btn-tabela" data-alvo="curso">Ver tabela</button></div>
+        <p class="cartao__desc">Certificados por curso. Clique para filtrar.</p>
+        <div id="gCurso" class="grafico grafico--medio" role="img" aria-labelledby="tCursos"></div>
       </div>
-    </section>
-
-    <!-- Perfil -->
-    <section class="bloco" aria-labelledby="tPerfil">
-      <div class="bloco__cab"><div><h2 id="tPerfil">Perfil dos participantes</h2><p class="bloco__desc">Informações autodeclaradas na inscrição. "Não informado" reúne campos vazios ou incompletos na base.</p></div></div>
-      <div class="grade grade--3">
-        <div class="cartao" data-tabela="sexo">
-          <div class="cartao__barra"><h3>Sexo</h3><button class="btn-tabela" data-alvo="sexo">Ver tabela</button></div>
-          <div id="gSexo" class="grafico grafico--pequeno"></div>
-        </div>
-        <div class="cartao" data-tabela="faixa">
-          <div class="cartao__barra"><h3>Faixa etária</h3><button class="btn-tabela" data-alvo="faixa">Ver tabela</button></div>
-          <div id="gFaixa" class="grafico grafico--pequeno"></div>
-        </div>
-        <div class="cartao" data-tabela="pcd">
-          <div class="cartao__barra"><h3>Pessoa com deficiência</h3><button class="btn-tabela" data-alvo="pcd">Ver tabela</button></div>
-          <div id="gPcd" class="grafico grafico--pequeno"></div>
-        </div>
-      </div>
-      <div class="grade grade--2">
-        <div class="cartao" data-tabela="raca">
-          <div class="cartao__barra"><h3>Cor / raça / etnia</h3><button class="btn-tabela" data-alvo="raca">Ver tabela</button></div>
-          <div id="gRaca" class="grafico grafico--medio"></div>
-        </div>
-        <div class="cartao" data-tabela="serie">
-          <div class="cartao__barra"><h3>Série escolar</h3><button class="btn-tabela" data-alvo="serie">Ver tabela</button></div>
-          <div id="gSerie" class="grafico grafico--alto"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Escolas -->
-    <section class="bloco" aria-labelledby="tEscolas">
       <div class="cartao">
         <div class="cartao__barra">
           <h3 id="tEscolas">Escolas e locais de atendimento <small id="escQtd"></small></h3>
           <input type="search" id="buscaEscola" class="busca" placeholder="Buscar escola ou município" aria-label="Buscar escola ou município">
         </div>
         <div class="tabela-rolagem">
-          <table class="tabela" id="tabEscolas">
+          <table class="tabela" id="tabEscolas" aria-labelledby="tEscolas">
             <thead><tr><th scope="col">Escola / local</th><th scope="col">Município</th><th scope="col">UF</th><th scope="col" class="num">Certificados</th></tr></thead>
             <tbody></tbody>
           </table>
@@ -230,15 +226,49 @@
       </div>
     </section>
 
-    <section class="nota" aria-labelledby="tNota">
-      <h2 id="tNota">Sobre os dados</h2>
-      <ul>
-        <li><strong>Fonte:</strong> <span id="notaFonte">base de dados do projeto Carreta Digital</span>.</li>
-        <li><strong>Certificados</strong> = conclusões de curso registradas (uma linha da base). Um mesmo estudante pode ter concluído mais de um curso. Estudantes únicos estimados na base completa: <strong id="notaUnicos">—</strong>.</li>
-        <li><strong>Período</strong> considera a data de conclusão do curso.</li>
-        <li><strong>Distrito Federal:</strong> como o DF não tem municípios, todas as localidades contam como <strong>Brasília</strong> no total de municípios. As Regiões Administrativas aparecem em um campo próprio (ex.: Asa Norte e Asa Sul → RA Plano Piloto).</li>
-        <li>Nenhum dado pessoal é publicado neste painel: apenas totais agregados. A <a href="https://github.com/Lucas-Fiche/dashboard-carretadigital/blob/main/docs/CONFERENCIA_DE_DADOS.md" target="_blank" rel="noopener">conferência completa dos números</a> está disponível.</li>
-      </ul>
+    <!-- ============================================================ PERFIL -->
+    <section class="aba" id="aba-perfil" role="tabpanel" aria-labelledby="tab-perfil" tabindex="-1" hidden>
+      <div class="bloco__cab"><div><h2 id="tPerfil">Perfil dos participantes</h2><p class="bloco__desc">Informações autodeclaradas na inscrição. "Não informado" reúne campos vazios ou incompletos na base.</p></div></div>
+      <div class="grade grade--3">
+        <div class="cartao" data-tabela="sexo">
+          <div class="cartao__barra"><h3 id="tSexo">Sexo</h3><button class="btn-tabela" data-alvo="sexo">Ver tabela</button></div>
+          <div id="gSexo" class="grafico grafico--pequeno" role="img" aria-labelledby="tSexo"></div>
+        </div>
+        <div class="cartao" data-tabela="faixa">
+          <div class="cartao__barra"><h3 id="tFaixa">Faixa etária</h3><button class="btn-tabela" data-alvo="faixa">Ver tabela</button></div>
+          <div id="gFaixa" class="grafico grafico--pequeno" role="img" aria-labelledby="tFaixa"></div>
+        </div>
+        <div class="cartao" data-tabela="pcd">
+          <div class="cartao__barra"><h3 id="tPcd">Pessoa com deficiência</h3><button class="btn-tabela" data-alvo="pcd">Ver tabela</button></div>
+          <div id="gPcd" class="grafico grafico--pequeno" role="img" aria-labelledby="tPcd"></div>
+        </div>
+      </div>
+      <div class="grade grade--2">
+        <div class="cartao" data-tabela="raca">
+          <div class="cartao__barra"><h3 id="tRaca">Cor / raça / etnia</h3><button class="btn-tabela" data-alvo="raca">Ver tabela</button></div>
+          <div id="gRaca" class="grafico grafico--medio" role="img" aria-labelledby="tRaca"></div>
+        </div>
+        <div class="cartao" data-tabela="serie">
+          <div class="cartao__barra"><h3 id="tSerie">Série escolar</h3><button class="btn-tabela" data-alvo="serie">Ver tabela</button></div>
+          <div id="gSerie" class="grafico grafico--alto" role="img" aria-labelledby="tSerie"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ SOBRE -->
+    <section class="aba" id="aba-sobre" role="tabpanel" aria-labelledby="tab-sobre" tabindex="-1" hidden>
+      <div class="nota">
+        <h2 id="tNota">Sobre os dados</h2>
+        <ul>
+          <li><strong>Fonte:</strong> <span id="notaFonte">base de dados do projeto Carreta Digital</span>.</li>
+          <li><strong>Certificados</strong> = conclusões de curso registradas (uma linha da base). Um mesmo estudante pode ter concluído mais de um curso. Estudantes únicos estimados na base completa: <strong id="notaUnicos">—</strong>.</li>
+          <li><strong>Período</strong> considera a data de conclusão do curso.</li>
+          <li><strong>Distrito Federal:</strong> como o DF não tem municípios, todas as localidades contam como <strong>Brasília</strong> no total de municípios. As Regiões Administrativas aparecem em um campo próprio (ex.: Asa Norte e Asa Sul → RA Plano Piloto).</li>
+          <li><strong>Atualização:</strong> os dados são lidos da planilha do projeto todos os dias pela manhã.</li>
+          <li>Nenhum dado pessoal é publicado neste painel: apenas totais agregados. A <a href="https://github.com/Lucas-Fiche/dashboard-carretadigital/blob/main/docs/CONFERENCIA_DE_DADOS.md" target="_blank" rel="noopener">conferência completa dos números</a> está disponível.</li>
+          <li><strong>Acessibilidade:</strong> todos os gráficos têm a opção <em>Ver tabela</em>. Use as setas ← → do teclado para trocar de aba.</li>
+        </ul>
+      </div>
     </section>
   </main>
 
