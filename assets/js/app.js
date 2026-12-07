@@ -574,6 +574,7 @@
   function mapa() {
     pararAnimacao();
     M = modeloMapa();
+    $('#mapaChegadas').innerHTML = '';
     graficos.gMapa.setOption({ geo: { layoutSize: estreito() ? '90%' : '98%' } });
     quadro(M.nM, { animado: true });
 
@@ -612,9 +613,9 @@
       const novo = !fim && chegada[i] === mesAtual;
       dados.push({
         name: p.nome, value: [p.lon, p.lat, n], ponto: p, symbolSize: tam,
-        rotulo: novo || (n >= total * 0.06 && largo) ? p.nome : '',
+        // durante a trajetória os nomes ficam no painel de chegadas, não no mapa
+        rotulo: fim && largo && n >= total * 0.06 ? p.nome : '',
         itemStyle: { color: COR_ANO[p.recIni] || C.roxo, borderColor: '#fff', borderWidth: 2, opacity: 0.95 * Math.min(1, s * 1.5), shadowBlur: 6, shadowColor: 'rgba(29,25,30,.35)' },
-        ...(novo ? { label: { fontSize: 12, fontWeight: 800 } } : {}),
       });
       if (novo && !semMovimento.matches) ondas.push({ name: p.nome, value: [p.lon, p.lat], symbolSize: t0 + t1 * Math.sqrt(acP[i][mesAtual] / maxP), itemStyle: { color: COR_ANO[p.recIni] || C.roxo } });
     });
@@ -638,15 +639,67 @@
       opt.series.push({ id: 'ondas', data: ondas });
     }
     graficos.gMapa.setOption(opt);
+    chegadas(pos, fim);
 
     // rótulo do mês: o contador muda a cada quadro, o anúncio só uma vez por mês
     const el = $('#mapaMes');
-    if (fim) { el.innerHTML = ''; M.mesAnunciado = null; }
+    if (fim) {
+      // sem animação: resumo do período no lugar do mês
+      el.innerHTML = `<span class="mapa__resumo">${rotMes(D.meses[st.ini])} a ${rotMes(D.meses[st.fim])}</span>` +
+        `<small>${fmt(Math.round(total))} certificados · ${locais} ${locais === 1 ? 'local' : 'locais'}</small>`;
+      M.mesAnunciado = null;
+    }
     else {
       const mes = rotMesLongo(D.meses[st.ini + mesAtual - 1]);
       el.innerHTML = `${mes}<small>${fmt(Math.round(total))} certificados acumulados · ${locais} ${locais === 1 ? 'local' : 'locais'}</small>`;
-      if (M.mesAnunciado !== mesAtual) { M.mesAnunciado = mesAtual; $('#mapaAnuncio').textContent = `${mes}: ${fmt(Math.round(valorEm(M.tot, mesAtual)))} certificados acumulados`; }
+      if (M.mesAnunciado !== mesAtual) {
+        M.mesAnunciado = mesAtual;
+        const novos = pts.filter((_, i) => chegada[i] === mesAtual).map((p) => `${p.nome} (${p.uf})`);
+        $('#mapaAnuncio').textContent = `${mes}: ${fmt(Math.round(valorEm(M.tot, mesAtual)))} certificados acumulados` +
+          (novos.length ? `. Chegada da Carreta: ${novos.join(', ')}` : '');
+      }
     }
+  }
+
+  /** Painel de chegadas: cada nome entra quando o círculo surge e sai ~1,5 mês depois. */
+  function chegadas(pos, fim) {
+    const ul = $('#mapaChegadas');
+    const { pts, chegada } = M;
+    const vis = fim ? [] : pts.map((_, i) => i)
+      .filter((i) => pos >= chegada[i] - 0.95 && pos < chegada[i] + 1.5)
+      .sort((a, b) => chegada[a] - chegada[b] || pts[a].n - pts[b].n)
+      .slice(estreito() ? -3 : -5);
+    const chave = vis.join(',');
+    if (chave === M.chaveChegadas) return;
+    M.chaveChegadas = chave;
+
+    const ficam = new Set(vis.map((i) => pts[i].k));
+    const atuais = new Map();
+    [...ul.children].forEach((li) => {
+      if (li.classList.contains('sai')) return;
+      if (ficam.has(li.dataset.k)) { atuais.set(li.dataset.k, li); return; }
+      li.classList.add('sai');
+      setTimeout(() => li.remove(), 380);
+    });
+    const novos = vis.filter((i) => !atuais.has(pts[i].k));
+    if (!novos.length) return;
+    // FLIP: os nomes que já estavam sobem suavemente para dar lugar aos novos
+    const antes = new Map([...ul.children].map((li) => [li, li.getBoundingClientRect().top]));
+    novos.forEach((i) => {
+      const p = pts[i];
+      const li = document.createElement('li');
+      li.className = 'chegada entra';
+      li.dataset.k = p.k;
+      li.innerHTML = `<i style="background:${COR_ANO[p.recIni] || C.roxo}"></i><span>${esc(p.nome)} <small>${p.sub ? esc(p.sub) + ' · ' : ''}${p.uf}</small></span>`;
+      ul.appendChild(li);
+    });
+    if (!semMovimento.matches) {
+      antes.forEach((y, li) => {
+        const dy = y - li.getBoundingClientRect().top;
+        if (dy && li.animate) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 320, easing: 'ease-out', composite: 'add' });
+      });
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => $$('.chegada.entra', ul).forEach((li) => li.classList.remove('entra'))));
   }
 
   function zoomMapa(tipo) {

@@ -230,7 +230,26 @@ select.ativo { border-color: var(--roxo); background-color: var(--lavanda-clara)
   position: absolute; left: 22px; top: 64px; z-index: 2; pointer-events: none;
   font-size: clamp(1.1rem, 2.2vw, 1.6rem); font-weight: 800; color: var(--roxo-escuro);
 }
+.mapa__resumo { font-size: .95rem; font-weight: 700; color: var(--tinta-2); }
 .mapa__mes small { display: block; font-size: .8rem; font-weight: 600; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+.mapa__palco { position: relative; }
+/* nomes dos locais que acabaram de receber a Carreta (durante a trajetória) */
+.mapa__chegadas {
+  position: absolute; left: 4px; bottom: 8px; z-index: 2; max-width: 40%;
+  list-style: none; margin: 0; padding: 0; pointer-events: none;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.chegada {
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px;
+  background: rgba(255, 255, 255, .94); border: 1px solid #e6e3f2; border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(31, 22, 80, .10);
+  font-size: .9rem; font-weight: 700; color: var(--tinta); line-height: 1.2;
+  transition: opacity .35s ease, transform .35s ease;
+}
+.chegada i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.chegada small { font-weight: 600; color: var(--tinta-2); }
+.chegada.entra { opacity: 0; transform: translateX(-12px); }
+.chegada.sai { opacity: 0; transform: translateY(-8px); }
 .linha-tempo { width: 100%; accent-color: var(--roxo); margin: 4px 0 0; }
 .linha-tempo[hidden] { display: none; }
 
@@ -330,7 +349,10 @@ select.ativo { border-color: var(--roxo); background-color: var(--lavanda-clara)
   .bloco__cab h2 { font-size: 1.15rem; }
   .grafico--mapa { height: min(430px, calc(100vw - 8px)); }
   .grafico--alto { height: 480px; }
-  .mapa__mes { top: 100px; left: 16px; }
+  .mapa__mes { position: static; margin: 10px 2px 0; min-height: 2.6em; line-height: 1.2; }
+  .mapa__chegadas { left: 0; bottom: 4px; max-width: 46%; gap: 4px; }
+  .chegada { font-size: .72rem; padding: 4px 8px; gap: 6px; }
+  .chegada i { width: 8px; height: 8px; }
   .busca { min-width: 0; width: 100%; }
   .seg { flex-wrap: wrap; }
 }
