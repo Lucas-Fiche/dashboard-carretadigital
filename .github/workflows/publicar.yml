@@ -36,6 +36,37 @@ jobs:
           mkdir -p _site/docs && cp docs/CONFERENCIA_DE_DADOS.md _site/docs/
           touch _site/.nojekyll
 
+      - uses: actions/setup-python@v5
+        if: vars.DADOS_PESSOAIS != 'nao'
+        with:
+          python-version: "3.12"
+
+      # Lista nominal (nome + link do certificado): gerada da planilha só para o
+      # site publicado; nunca é gravada no repositório. Para desligar, crie a
+      # variável do repositório DADOS_PESSOAIS = nao.
+      - name: Lista nominal de certificados
+        if: vars.DADOS_PESSOAIS != 'nao'
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          PLANILHA_ID: ${{ vars.PLANILHA_ID }}
+        run: |
+          if [ -z "$GOOGLE_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::warning::Sem o segredo GOOGLE_SERVICE_ACCOUNT_JSON: publicado sem a lista nominal."
+            exit 0
+          fi
+          pip install -q -r scripts/requirements.txt
+          tmp=$(mktemp -d)
+          # dados.json e conferência saem da mesma leitura da planilha que a lista
+          if python scripts/atualizar_dados.py --dados-pessoais \
+               --saida "$tmp/dados.json" --conferencia "$tmp/conf.md" \
+               --certificados "$tmp/certificados.json"; then
+            cp "$tmp/dados.json" "$tmp/certificados.json" _site/data/
+            cp "$tmp/conf.md" _site/docs/CONFERENCIA_DE_DADOS.md
+          else
+            echo "::warning::Falha ao ler a planilha: publicado sem a lista nominal."
+          fi
+          rm -rf "$tmp"
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

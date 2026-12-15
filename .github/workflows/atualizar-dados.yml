@@ -4,9 +4,8 @@ name: Atualizar dados da planilha
 # gera data/dados.json (apenas contagens) e docs/CONFERENCIA_DE_DADOS.md
 # e faz commit se algo mudou.
 #
-# Lista nominal (nome + link do certificado): só é gerada se a variável do
-# repositório DADOS_PESSOAIS for "sim" E o repositório for privado. Com o
-# repositório público, a opção é ignorada (dados de menores de idade, LGPD).
+# A lista nominal (nome + link do certificado) NÃO é gerada aqui: ela é
+# montada só na publicação do site (publicar.yml) e nunca entra no Git.
 #
 # Requer o segredo GOOGLE_SERVICE_ACCOUNT_JSON (chave JSON de uma conta de
 # serviço do Google Cloud com a Sheets API ativada) e a planilha compartilhada
@@ -43,19 +42,10 @@ jobs:
         env:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           PLANILHA_ID: ${{ vars.PLANILHA_ID }}
-          DADOS_PESSOAIS: ${{ vars.DADOS_PESSOAIS }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$GOOGLE_SERVICE_ACCOUNT_JSON" ]; then
             echo "::error::Segredo GOOGLE_SERVICE_ACCOUNT_JSON não configurado. Veja o README."
             exit 1
-          fi
-          if [ "$DADOS_PESSOAIS" = "sim" ]; then
-            privado=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private || echo erro)
-            if [ "$privado" != "true" ]; then
-              echo "::warning::DADOS_PESSOAIS=sim ignorado: o repositório não é privado. A lista nominal não foi gerada."
-              export DADOS_PESSOAIS=nao
-            fi
           fi
           python scripts/atualizar_dados.py
 

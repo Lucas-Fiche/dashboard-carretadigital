@@ -54,7 +54,7 @@ COLUNAS = {
     "_nasc": "DATA DE NASCIMENTO",
 }
 # Colunas opcionais, usadas só na lista nominal (data/certificados.json), que
-# é gerada apenas com DADOS_PESSOAIS=sim e repositório privado (veja o README).
+# é gerada só na publicação do site (publicar.yml) e nunca vai para o Git.
 OPCIONAIS = {
     "_link": "LINK DRIVE",
     "_link_corrigido": "CERTIFICADOS CORRIGIDOS",
@@ -645,8 +645,7 @@ def main():
     ap.add_argument("--certificados", type=Path, default=RAIZ / "data" / "certificados.json",
                     help="lista nominal (só é gerada com --dados-pessoais)")
     ap.add_argument("--dados-pessoais", action="store_true",
-                    default=os.environ.get("DADOS_PESSOAIS", "").strip().lower() == "sim",
-                    help="gera a lista nominal de certificados (nome + link). Só use com acesso restrito ao painel.")
+                    help="gera a lista nominal de certificados (nome + link). Não versione o arquivo gerado.")
     a = ap.parse_args()
 
     if a.arquivo:
@@ -690,7 +689,7 @@ def main():
               f"({len(cert['linhas'])} certificados, {a.certificados.stat().st_size/1024:.0f} KB)")
     elif a.certificados.exists():
         a.certificados.unlink()   # desligou a opção: a lista nominal sai do painel
-        print(f"Lista nominal removida ({a.certificados}): DADOS_PESSOAIS não está ativo.")
+        print(f"Lista nominal removida ({a.certificados}): ela não deve ser versionada.")
     for av in avisos:
         print("AVISO:", av)
 

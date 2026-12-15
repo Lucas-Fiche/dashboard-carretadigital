@@ -29,27 +29,24 @@ A cada atualização é gerado o arquivo [`docs/CONFERENCIA_DE_DADOS.md`](docs/C
 
 A planilha tem dados pessoais: nome, CPF, telefone, e-mail e data de nascimento. **Este repositório é público**, então:
 
-- o site lê apenas `data/dados.json`, que tem **somente contagens agregadas** (por mês, local, curso e ano de execução), sem nenhum campo pessoal;
+- o repositório guarda apenas `data/dados.json`, que tem **somente contagens agregadas** (por mês, local, curso e ano de execução), sem nenhum campo pessoal;
 - o `.gitignore` bloqueia arquivos `.xlsx` e `.csv` para que a base nunca seja enviada por engano;
 - **não publique a planilha na web** ("Arquivo → Compartilhar → Publicar na web"): isso exporia todos os dados pessoais.
 
-### Lista nominal de certificados (nome e link), desligada por padrão
+### Lista nominal de certificados (nome e link)
 
-A aba **Certificados** pode mostrar uma linha por certificado, com o nome do estudante e o link do certificado no Drive, como no relatório antigo do Looker Studio. Como a maioria dos estudantes é menor de idade, essa lista **só é gerada quando o acesso ao painel estiver restrito**:
+A aba **Certificados** mostra uma linha por certificado: localidade, escola, nome do estudante, curso, data de conclusão e link do certificado no Drive, como no relatório antigo do Looker Studio. A publicação desses dados está prevista no acordo com o MCom.
 
-1. Torne o repositório **privado** (Settings → General → Danger Zone → Change visibility).
-2. Restrinja também o **site**. Tornar o repositório privado não fecha o GitHub Pages: no plano gratuito, o Pages de repositório privado não é oferecido, e no plano Enterprise é preciso marcar a visibilidade *Private*. Uma alternativa sem custo é publicar no Cloudflare Pages com Cloudflare Access, liberando só os e-mails do MCom e da equipe.
-3. Crie a variável `DADOS_PESSOAIS` com o valor `sim` em Settings → Secrets and variables → Actions → aba **Variables**.
-4. Rode o workflow **Atualizar dados** (Actions → Run workflow).
+Como o arquivo tem dados pessoais (a maioria dos estudantes é menor de idade), ele **não fica no repositório**:
 
-Com isso, o script gera `data/certificados.json` e o site mostra automaticamente as colunas **Nome**, **Conclusão** e **Certificado**. Sem esse arquivo, a aba mostra a tabela agregada (localidade, escola, curso e quantidade).
-
-Proteções:
-
-- se a variável estiver ligada mas o repositório continuar público, o workflow **não gera** a lista e mostra um aviso;
-- se a variável for desligada, o arquivo é apagado na atualização seguinte;
+- o workflow **Publicar dashboard** lê a planilha e grava `data/certificados.json` apenas no site publicado;
+- o `.gitignore` bloqueia `data/certificados.json`, e o workflow **Atualizar dados** apaga o arquivo se ele aparecer;
 - só aparecem links do Google Drive/Docs;
 - o site tem `noindex` para não ser listado em buscadores.
+
+**Para desligar:** crie a variável `DADOS_PESSOAIS` com o valor `nao` (Settings → Secrets and variables → Actions → aba **Variables**) e rode **Publicar dashboard**. A aba volta a mostrar a tabela agregada (localidade, escola, curso e quantidade), e os nomes saem do site.
+
+Se a leitura da planilha falhar na publicação, o site é publicado mesmo assim, sem a lista nominal, e o workflow mostra um aviso.
 
 ## Como os dados são atualizados
 

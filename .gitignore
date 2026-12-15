@@ -5,6 +5,9 @@
 *.csv
 !scripts/referencias/*.csv
 
+# lista nominal (dados pessoais): só existe no site publicado
+data/certificados.json
+
 # credenciais
 *.json.key
 service-account*.json
