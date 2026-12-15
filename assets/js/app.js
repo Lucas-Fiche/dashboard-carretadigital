@@ -1120,8 +1120,11 @@
         ? 'Um certificado por linha, conforme o período e os filtros selecionados. Contém dados pessoais de estudantes, a maioria menores de idade: uso restrito, não compartilhe.'
         : 'Certificados por localidade, escola e curso, conforme o período e os filtros selecionados. Para proteger os estudantes (a maioria menores de idade), o painel não mostra nomes nem links dos certificados.';
       const busca = $('#buscaCert');
-      busca.placeholder = nominal ? 'Buscar nome, escola, localidade ou curso' : 'Buscar localidade, escola ou curso';
-      busca.setAttribute('aria-label', busca.placeholder);
+      const estreito = window.matchMedia('(max-width: 760px)').matches;
+      busca.placeholder = nominal
+        ? (estreito ? 'Buscar nome, escola ou curso' : 'Buscar nome, escola, localidade ou curso')
+        : 'Buscar localidade, escola ou curso';
+      busca.setAttribute('aria-label', nominal ? 'Buscar nome, escola, localidade ou curso' : busca.placeholder);
       if (!COLS_CERT[modo].some(([k]) => k === tabCert.ord)) { tabCert.ord = 'local'; tabCert.dir = 1; }
     }
     tabCert.pagina = 0;
