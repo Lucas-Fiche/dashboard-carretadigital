@@ -302,8 +302,11 @@ select.ativo { border-color: var(--roxo); background-color: var(--lavanda-clara)
 .tabela-rolagem--cert { max-height: none; }
 .tabela--cert td { vertical-align: top; }
 .tabela--cert .col-n { width: 1%; color: var(--tinta-2); }
-.tabela--cert td:nth-child(2), .tabela--cert td:nth-child(5) { white-space: nowrap; }
+.tabela--cert td.local, .tabela--cert td.per { white-space: nowrap; }
 .tabela--cert td.escola { font-weight: 700; color: var(--tinta); }
+.tabela--nominal td.escola { font-weight: 600; }
+.tabela--nominal td.nome { font-weight: 700; color: var(--tinta); }
+.tabela--cert td.lnk a { font-weight: 700; color: var(--roxo); white-space: nowrap; }
 .tabela--cert td small { display: block; color: var(--tinta-2); font-size: .75rem; }
 .ordenar {
   border: 0; background: none; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit;
@@ -356,6 +359,7 @@ th[aria-sort] .ordenar { color: var(--roxo-escuro); }
   .tabela--cert td { padding: 1px 0; border: 0; white-space: normal !important; }
   .tabela--cert td.col-n { position: absolute; left: 0; top: 11px; width: 28px; text-align: right; font-size: .75rem; }
   .tabela--cert td.qtd { position: absolute; right: 0; top: 10px; font-size: 1rem; font-weight: 800; color: var(--roxo-escuro); }
+  .tabela--cert td.lnk { position: absolute; right: 0; top: 10px; }
   .tabela--cert td.per { font-size: .75rem; color: var(--tinta-2); }
   .tabela--cert td.vazio { padding: 32px 0; }
   .filtros__abrir {

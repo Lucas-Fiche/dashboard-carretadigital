@@ -53,6 +53,13 @@ COLUNAS = {
     "_cpf": "CPF",
     "_nasc": "DATA DE NASCIMENTO",
 }
+# Colunas opcionais, usadas só na lista nominal (data/certificados.json), que
+# é gerada apenas com DADOS_PESSOAIS=sim e repositório privado (veja o README).
+OPCIONAIS = {
+    "_link": "LINK DRIVE",
+    "_link_corrigido": "CERTIFICADOS CORRIGIDOS",
+}
+LINKS_ACEITOS = ("https://drive.google.com/", "https://docs.google.com/")
 
 NAO_INFORMADO = "Não informado"
 VAZIOS = {"", "incompleto", "nao informado", "não informado", "nan", "none", "-", "#n/a", "verificar"}
@@ -292,6 +299,7 @@ def processar(registros: list[dict]):
     ignoradas_vazias = 0
     for i, r in enumerate(registros, start=2):  # linha 1 = cabeçalho
         g = {k: r.get(c) for k, c in COLUNAS.items()}
+        g.update({k: r.get(c) for k, c in OPCIONAIS.items()})
         if not any(limpo(g[k]) for k in ("estado", "municipio", "escola", "curso", "_nome")):
             ignoradas_vazias += 1
             continue
@@ -445,6 +453,39 @@ def montar_json(linhas, locais):
         "celulas": cel,  # [mes, local, curso, recorte, n, dia_inicio, dia_fim]
         "demografia": {d: [[a, b, n] for (a, b), n in sorted(cnt.items())] for d, cnt in demo.items()},
         "escolas_celulas": [[a, b, n] for (a, b), n in sorted(esc.items())],
+        # índices internos, usados pela lista nominal (removidos antes de salvar)
+        "_indices": (i_mes, i_local, i_cur, i_rec, i_esc),
+    }
+
+
+# --------------------------------------------------------------------------- lista nominal
+def link_certificado(g) -> str:
+    """Link do certificado: o corrigido, se houver; senão o original. Só links do Google Drive."""
+    for campo in ("_link_corrigido", "_link"):
+        v = limpo(g.get(campo))
+        if v.startswith(LINKS_ACEITOS):
+            return v
+    return ""
+
+
+def montar_certificados(linhas, indices) -> dict:
+    """Uma linha por certificado: [mes, local, curso, recorte, escola, dia, nome, link]."""
+    i_mes, i_local, i_cur, i_rec, i_esc = indices
+    out = []
+    for g in linhas:
+        if not g["dt"]:
+            continue
+        li = i_local[id(g["local"])]
+        out.append([
+            i_mes[g["dt"].strftime("%Y-%m")], li, i_cur[g["curso_n"]], i_rec[g["rec"]],
+            i_esc[(li, g["escola_n"])], g["dt"].day,
+            re.sub(r"\s+", " ", limpo(g["_nome"])).strip(), link_certificado(g),
+        ])
+    out.sort(key=lambda r: (r[1], r[4], r[6]))
+    return {
+        "aviso": "Contém dados pessoais de estudantes (LGPD). Uso restrito ao MCom.",
+        "colunas": ["mes", "local", "curso", "recorte", "escola", "dia", "nome", "link"],
+        "linhas": out,
     }
 
 
@@ -601,6 +642,11 @@ def main():
     ap.add_argument("--aba", default=os.environ.get("PLANILHA_ABA") or ABA_PADRAO)
     ap.add_argument("--saida", type=Path, default=RAIZ / "data" / "dados.json")
     ap.add_argument("--conferencia", type=Path, default=RAIZ / "docs" / "CONFERENCIA_DE_DADOS.md")
+    ap.add_argument("--certificados", type=Path, default=RAIZ / "data" / "certificados.json",
+                    help="lista nominal (só é gerada com --dados-pessoais)")
+    ap.add_argument("--dados-pessoais", action="store_true",
+                    default=os.environ.get("DADOS_PESSOAIS", "").strip().lower() == "sim",
+                    help="gera a lista nominal de certificados (nome + link). Só use com acesso restrito ao painel.")
     a = ap.parse_args()
 
     if a.arquivo:
@@ -616,6 +662,7 @@ def main():
 
     agora = dt.datetime.now(dt.timezone(dt.timedelta(hours=-3)))
     dados = montar_json(linhas, locais)
+    indices = dados.pop("_indices")
     datas = [g["dt"] for g in linhas if g["dt"]]
     dados["meta"] = {
         "atualizado_em": agora.strftime("%Y-%m-%dT%H:%M:%S-03:00"),
@@ -625,6 +672,7 @@ def main():
         "estudantes_unicos": len({chave_pessoa(g) for g in linhas}),
         "primeira_conclusao": min(datas).isoformat(),
         "ultima_conclusao": max(datas).isoformat(),
+        "lista_nominal": bool(a.dados_pessoais),   # o site só busca certificados.json quando True
     }
 
     a.saida.parent.mkdir(parents=True, exist_ok=True)
@@ -632,7 +680,17 @@ def main():
     a.conferencia.parent.mkdir(parents=True, exist_ok=True)
     a.conferencia.write_text(gerar_conferencia(linhas, locais, avisos, ignoradas, agora.strftime("%d/%m/%Y %H:%M")), encoding="utf-8")
 
-    print(f"{len(linhas)} registros → {a.saida.relative_to(RAIZ)} ({a.saida.stat().st_size/1024:.0f} KB)")
+    print(f"{len(linhas)} registros → {a.saida} ({a.saida.stat().st_size/1024:.0f} KB)")
+
+    if a.dados_pessoais:
+        cert = montar_certificados(linhas, indices)
+        a.certificados.parent.mkdir(parents=True, exist_ok=True)
+        a.certificados.write_text(json.dumps(cert, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        print(f"ATENÇÃO: lista nominal com dados pessoais → {a.certificados} "
+              f"({len(cert['linhas'])} certificados, {a.certificados.stat().st_size/1024:.0f} KB)")
+    elif a.certificados.exists():
+        a.certificados.unlink()   # desligou a opção: a lista nominal sai do painel
+        print(f"Lista nominal removida ({a.certificados}): DADOS_PESSOAIS não está ativo.")
     for av in avisos:
         print("AVISO:", av)
 

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Painel de resultados | Carreta Digital</title>
+  <meta name="robots" content="noindex, nofollow">
   <meta name="description" content="Painel de resultados do projeto Carreta Digital: certificados, municípios atendidos, cursos e perfil dos participantes.">
   <meta name="theme-color" content="#5738E8">
   <link rel="icon" type="image/png" href="assets/img/logo-carreta-digital.png">
@@ -236,22 +237,15 @@
 
     <!-- ============================================================ CERTIFICADOS -->
     <section class="aba" id="aba-certificados" role="tabpanel" aria-labelledby="tab-certificados" tabindex="-1" hidden>
-      <div class="bloco__cab"><div><h2>Certificados emitidos</h2><p class="bloco__desc">Certificados por localidade, escola e curso, conforme o período e os filtros selecionados. Para proteger os estudantes (a maioria menores de idade), o painel não mostra nomes nem links dos certificados.</p></div></div>
+      <div class="bloco__cab"><div><h2>Certificados emitidos</h2><p class="bloco__desc" id="certDesc">Certificados por localidade, escola e curso, conforme o período e os filtros selecionados. Para proteger os estudantes (a maioria menores de idade), o painel não mostra nomes nem links dos certificados.</p></div></div>
       <div class="cartao cartao--cert">
         <div class="cartao__barra">
-          <h3 id="tCert">Certificados por localidade, escola e curso <small id="certQtd"></small></h3>
+          <h3 id="tCert"><span id="certTitulo">Certificados por localidade, escola e curso</span> <small id="certQtd"></small></h3>
           <input type="search" id="buscaCert" class="busca" placeholder="Buscar localidade, escola ou curso" aria-label="Buscar localidade, escola ou curso">
         </div>
         <div class="tabela-rolagem tabela-rolagem--cert">
           <table class="tabela tabela--cert" id="tabCert" aria-labelledby="tCert">
-            <thead><tr>
-              <th scope="col" class="num col-n">#</th>
-              <th scope="col" data-ord="local"><button type="button" class="ordenar">Localidade</button></th>
-              <th scope="col" data-ord="escola"><button type="button" class="ordenar">Escola</button></th>
-              <th scope="col" data-ord="curso"><button type="button" class="ordenar">Curso</button></th>
-              <th scope="col" data-ord="ini"><button type="button" class="ordenar">Conclusões</button></th>
-              <th scope="col" data-ord="n" class="num"><button type="button" class="ordenar">Certificados</button></th>
-            </tr></thead>
+            <thead></thead>
             <tbody></tbody>
           </table>
         </div>

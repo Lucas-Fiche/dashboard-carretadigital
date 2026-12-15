@@ -33,6 +33,24 @@ A planilha tem dados pessoais: nome, CPF, telefone, e-mail e data de nascimento.
 - o `.gitignore` bloqueia arquivos `.xlsx` e `.csv` para que a base nunca seja enviada por engano;
 - **não publique a planilha na web** ("Arquivo → Compartilhar → Publicar na web"): isso exporia todos os dados pessoais.
 
+### Lista nominal de certificados (nome e link), desligada por padrão
+
+A aba **Certificados** pode mostrar uma linha por certificado, com o nome do estudante e o link do certificado no Drive, como no relatório antigo do Looker Studio. Como a maioria dos estudantes é menor de idade, essa lista **só é gerada quando o acesso ao painel estiver restrito**:
+
+1. Torne o repositório **privado** (Settings → General → Danger Zone → Change visibility).
+2. Restrinja também o **site**. Tornar o repositório privado não fecha o GitHub Pages: no plano gratuito, o Pages de repositório privado não é oferecido, e no plano Enterprise é preciso marcar a visibilidade *Private*. Uma alternativa sem custo é publicar no Cloudflare Pages com Cloudflare Access, liberando só os e-mails do MCom e da equipe.
+3. Crie a variável `DADOS_PESSOAIS` com o valor `sim` em Settings → Secrets and variables → Actions → aba **Variables**.
+4. Rode o workflow **Atualizar dados** (Actions → Run workflow).
+
+Com isso, o script gera `data/certificados.json` e o site mostra automaticamente as colunas **Nome**, **Conclusão** e **Certificado**. Sem esse arquivo, a aba mostra a tabela agregada (localidade, escola, curso e quantidade).
+
+Proteções:
+
+- se a variável estiver ligada mas o repositório continuar público, o workflow **não gera** a lista e mostra um aviso;
+- se a variável for desligada, o arquivo é apagado na atualização seguinte;
+- só aparecem links do Google Drive/Docs;
+- o site tem `noindex` para não ser listado em buscadores.
+
 ## Como os dados são atualizados
 
 ```
