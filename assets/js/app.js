@@ -46,7 +46,7 @@
     ini: 0, fim: 0, rec: '', regiao: '', uf: '', mun: '', ra: '', curso: '',
     df: 'brasilia', evol: 'mensal', aba: 'geral',
   };
-  const ABAS = ['geral', 'mapa', 'territorio', 'cursos', 'perfil', 'sobre'];
+  const ABAS = ['geral', 'mapa', 'territorio', 'cursos', 'certificados', 'perfil', 'sobre'];
   let ctx = null;            // resultado da última filtragem
   const graficos = {};
   const tabelas = {};
@@ -467,6 +467,7 @@
       case 'mapa': mapa(); itinerario(cels); break;
       case 'territorio': onde(cels, total); break;
       case 'cursos': cursos(cels, total); escolas(mask); break;
+      case 'certificados': certificados(mask); break;
       case 'perfil': perfil(mask, total); break;
       default: break;
     }
@@ -1038,6 +1039,94 @@
       : '<tr><td colspan="4" class="vazio">Nenhuma escola encontrada.</td></tr>';
   }
 
+  // ------------------------------------------------------------------ certificados
+  // Uma linha por localidade + escola + curso (sem nomes nem links: só contagens).
+  const POR_PAGINA = 50;
+  const tabCert = { linhas: [], pagina: 0, ord: 'local', dir: 1 };
+  const semAcento = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const localidade = (l) => (l.uf === 'DF' ? `${l.bairro || l.ra} – Brasília/DF` : `${l.municipio}/${l.uf}`);
+
+  function certificados(mask) {
+    const m = new Map();
+    D.escolas_celulas.forEach(([ci, e, n]) => {
+      if (!mask[ci]) return;
+      const c = D.celulas[ci];
+      const k = `${e}|${c[2]}`;
+      const r = m.get(k);
+      if (r) { r.n += n; r.ini = Math.min(r.ini, c[0]); r.fim = Math.max(r.fim, c[0]); }
+      else m.set(k, { e, curso: c[2], n, ini: c[0], fim: c[0] });
+    });
+    tabCert.linhas = [...m.values()].map((r) => {
+      const [li, escola] = D.escolas[r.e];
+      const l = D.locais[li];
+      const local = localidade(l);
+      const ra = l.uf === 'DF' && l.bairro && l.bairro !== l.ra ? `RA ${l.ra}` : '';
+      const curso = D.cursos[r.curso];
+      return { ...r, local, ra, escola, curso, busca: semAcento(`${local} ${ra} ${l.estado} ${escola} ${curso}`) };
+    });
+    tabCert.pagina = 0;
+    desenharCertificados();
+  }
+
+  function desenharCertificados() {
+    const q = semAcento($('#buscaCert').value.trim());
+    const { ord, dir } = tabCert;
+    const cmpTexto = (a, b) => a.localeCompare(b, 'pt-BR');
+    const linhas = tabCert.linhas.filter((r) => !q || r.busca.includes(q)).sort((a, b) => {
+      let v = 0;
+      if (ord === 'n') v = a.n - b.n;
+      else if (ord === 'ini') v = a.ini - b.ini || a.fim - b.fim;
+      else v = cmpTexto(a[ord], b[ord]);
+      return dir * v || cmpTexto(a.local, b.local) || cmpTexto(a.escola, b.escola) || cmpTexto(a.curso, b.curso);
+    });
+    const total = linhas.length;
+    const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+    tabCert.pagina = Math.min(tabCert.pagina, paginas - 1);
+    const ini = tabCert.pagina * POR_PAGINA;
+    const pagina = linhas.slice(ini, ini + POR_PAGINA);
+    const soma = linhas.reduce((a, r) => a + r.n, 0);
+    $('#certQtd').textContent = total ? `· ${fmt(total)} linhas · ${fmt(soma)} certificados` : '';
+    const periodo = (r) => (r.ini === r.fim ? rotMes(D.meses[r.ini]) : `${rotMes(D.meses[r.ini])} a ${rotMes(D.meses[r.fim])}`);
+    $('#tabCert tbody').innerHTML = pagina.length ? pagina.map((r, i) => `<tr>
+        <td class="num col-n">${fmt(ini + i + 1)}</td>
+        <td>${esc(r.local)}${r.ra ? `<small>${esc(r.ra)}</small>` : ''}</td>
+        <td class="escola">${esc(r.escola)}</td>
+        <td>${esc(r.curso)}</td>
+        <td class="per">${periodo(r)}</td>
+        <td class="num qtd">${fmt(r.n)}</td>
+      </tr>`).join('')
+      : '<tr><td colspan="6" class="vazio">Nenhum certificado encontrado.</td></tr>';
+    $('#certPag').textContent = total ? `${fmt(ini + 1)} – ${fmt(ini + pagina.length)} de ${fmt(total)}` : '';
+    $('#certAnt').disabled = tabCert.pagina === 0;
+    $('#certProx').disabled = tabCert.pagina >= paginas - 1;
+    $$('#tabCert th[data-ord]').forEach((th) => {
+      if (th.dataset.ord === ord) th.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending');
+      else th.removeAttribute('aria-sort');
+    });
+  }
+
+  function ligarCertificados() {
+    $('#buscaCert').addEventListener('input', () => { tabCert.pagina = 0; desenharCertificados(); });
+    $$('#tabCert th[data-ord] .ordenar').forEach((b) => b.addEventListener('click', () => {
+      const o = b.closest('th').dataset.ord;
+      // números começam do maior; textos e datas, do começo
+      if (tabCert.ord === o) tabCert.dir = -tabCert.dir;
+      else { tabCert.ord = o; tabCert.dir = o === 'n' ? -1 : 1; }
+      tabCert.pagina = 0;
+      desenharCertificados();
+    }));
+    const irPara = (delta) => {
+      tabCert.pagina += delta;
+      desenharCertificados();
+      // volta ao topo da tabela, logo abaixo da barra fixa de abas e filtros
+      const barra = $('.filtros').getBoundingClientRect().bottom;
+      const topo = $('#tabCert').closest('.cartao').getBoundingClientRect().top;
+      if (topo < barra) window.scrollBy({ top: topo - barra - 12 });
+    };
+    $('#certAnt').addEventListener('click', () => irPara(-1));
+    $('#certProx').addEventListener('click', () => irPara(1));
+  }
+
   // ------------------------------------------------------------------ eventos
   /** Setas nas bordas da barra de abas quando nem todas cabem (celular). */
   function setasAbas() {
@@ -1070,6 +1159,7 @@
 
   function ligarEventos() {
     setasAbas();
+    ligarCertificados();
     const painel = $('#painelFiltros');
     const abrir = (sim) => {
       painel.classList.toggle('aberto', sim);

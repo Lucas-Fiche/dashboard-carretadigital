@@ -114,7 +114,7 @@ small { font-weight: 500; color: var(--tinta-2); }
 .aba[hidden] { display: none; }
 .aba:focus { outline: none; }
 
-.atalhos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.atalhos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
 .atalho {
   text-align: left; cursor: pointer; background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio);
   padding: 16px 18px; box-shadow: var(--sombra); display: flex; flex-direction: column; gap: 4px; position: relative;
@@ -298,6 +298,26 @@ select.ativo { border-color: var(--roxo); background-color: var(--lavanda-clara)
 .tabela tbody tr:hover { background: var(--lavanda-clara); }
 .busca { height: 36px; border: 1px solid var(--linha-forte); border-radius: var(--raio-sm); padding: 0 12px; min-width: 240px; }
 
+/* tabela de certificados */
+.tabela-rolagem--cert { max-height: none; }
+.tabela--cert td { vertical-align: top; }
+.tabela--cert .col-n { width: 1%; color: var(--tinta-2); }
+.tabela--cert td:nth-child(2), .tabela--cert td:nth-child(5) { white-space: nowrap; }
+.tabela--cert td.escola { font-weight: 700; color: var(--tinta); }
+.tabela--cert td small { display: block; color: var(--tinta-2); font-size: .75rem; }
+.ordenar {
+  border: 0; background: none; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+}
+.ordenar::after { content: "↕"; opacity: .35; font-size: .9em; }
+th[aria-sort="ascending"] .ordenar::after { content: "↑"; opacity: 1; }
+th[aria-sort="descending"] .ordenar::after { content: "↓"; opacity: 1; }
+th[aria-sort] .ordenar { color: var(--roxo-escuro); }
+.ordenar:focus-visible { outline: 2px solid var(--roxo); outline-offset: 2px; border-radius: 4px; }
+.paginacao { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; font-size: .85rem; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+.paginacao span { margin-right: auto; }
+#buscaCert { min-width: 300px; }
+.paginacao .btn:disabled { opacity: .4; cursor: default; }
 .vazio { color: var(--tinta-2); font-size: .9rem; padding: 40px 0; text-align: center; }
 
 .nota { background: var(--lavanda-clara); border-radius: var(--raio); padding: 18px 22px; font-size: .86rem; }
@@ -312,7 +332,7 @@ select.ativo { border-color: var(--roxo); background-color: var(--lavanda-clara)
   .filtros__painel { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .kpis { grid-template-columns: repeat(3, 1fr); }
   .mapa-grid { grid-template-columns: 1fr; }
-  .atalhos { grid-template-columns: 1fr 1fr; }
+  .atalhos { grid-template-columns: repeat(3, 1fr); }
   .cartao--itinerario { max-height: 420px; }
 }
 
@@ -330,6 +350,14 @@ select.ativo { border-color: var(--roxo); background-color: var(--lavanda-clara)
   .abas__inner { padding: 0 8px; gap: 4px; }
   .aba-btn { padding: 0 12px; font-size: .85rem; min-height: 46px; }
   .atalhos { grid-template-columns: 1fr; gap: 10px; }
+  .tabela--cert thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tabela--cert, .tabela--cert tbody, .tabela--cert tr, .tabela--cert td { display: block; width: auto; }
+  .tabela--cert tr { position: relative; padding: 10px 70px 10px 34px; border-bottom: 1px solid var(--linha); }
+  .tabela--cert td { padding: 1px 0; border: 0; white-space: normal !important; }
+  .tabela--cert td.col-n { position: absolute; left: 0; top: 11px; width: 28px; text-align: right; font-size: .75rem; }
+  .tabela--cert td.qtd { position: absolute; right: 0; top: 10px; font-size: 1rem; font-weight: 800; color: var(--roxo-escuro); }
+  .tabela--cert td.per { font-size: .75rem; color: var(--tinta-2); }
+  .tabela--cert td.vazio { padding: 32px 0; }
   .filtros__abrir {
     display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; flex: none;
     border-radius: 999px; border: 1px solid var(--roxo); background: #fff; color: var(--roxo); font-weight: 700; cursor: pointer;

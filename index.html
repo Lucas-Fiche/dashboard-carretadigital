@@ -37,6 +37,7 @@
         <button class="aba-btn" role="tab" id="tab-mapa" aria-controls="aba-mapa" aria-selected="false" tabindex="-1" data-aba="mapa">Mapa</button>
         <button class="aba-btn" role="tab" id="tab-territorio" aria-controls="aba-territorio" aria-selected="false" tabindex="-1" data-aba="territorio">Municípios e estados</button>
         <button class="aba-btn" role="tab" id="tab-cursos" aria-controls="aba-cursos" aria-selected="false" tabindex="-1" data-aba="cursos">Cursos e escolas</button>
+        <button class="aba-btn" role="tab" id="tab-certificados" aria-controls="aba-certificados" aria-selected="false" tabindex="-1" data-aba="certificados">Certificados</button>
         <button class="aba-btn" role="tab" id="tab-perfil" aria-controls="aba-perfil" aria-selected="false" tabindex="-1" data-aba="perfil">Perfil</button>
         <button class="aba-btn" role="tab" id="tab-sobre" aria-controls="aba-sobre" aria-selected="false" tabindex="-1" data-aba="sobre">Sobre os dados</button>
       </div>
@@ -124,6 +125,7 @@
         <button class="atalho" data-ir="mapa"><strong>Por onde a Carreta passou</strong><span>Mapa, trajetória mês a mês e itinerário</span></button>
         <button class="atalho" data-ir="territorio"><strong>Municípios e estados</strong><span>Rankings e Distrito Federal por Região Administrativa</span></button>
         <button class="atalho" data-ir="cursos"><strong>Cursos e escolas</strong><span>Cursos concluídos e escolas atendidas</span></button>
+        <button class="atalho" data-ir="certificados"><strong>Certificados emitidos</strong><span>Tabela por localidade, escola e curso</span></button>
         <button class="atalho" data-ir="perfil"><strong>Perfil dos participantes</strong><span>Sexo, idade, PcD, cor/raça e série escolar</span></button>
       </nav>
     </section>
@@ -228,6 +230,35 @@
             <thead><tr><th scope="col">Escola / local</th><th scope="col">Município</th><th scope="col">UF</th><th scope="col" class="num">Certificados</th></tr></thead>
             <tbody></tbody>
           </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ CERTIFICADOS -->
+    <section class="aba" id="aba-certificados" role="tabpanel" aria-labelledby="tab-certificados" tabindex="-1" hidden>
+      <div class="bloco__cab"><div><h2>Certificados emitidos</h2><p class="bloco__desc">Certificados por localidade, escola e curso, conforme o período e os filtros selecionados. Para proteger os estudantes (a maioria menores de idade), o painel não mostra nomes nem links dos certificados.</p></div></div>
+      <div class="cartao cartao--cert">
+        <div class="cartao__barra">
+          <h3 id="tCert">Certificados por localidade, escola e curso <small id="certQtd"></small></h3>
+          <input type="search" id="buscaCert" class="busca" placeholder="Buscar localidade, escola ou curso" aria-label="Buscar localidade, escola ou curso">
+        </div>
+        <div class="tabela-rolagem tabela-rolagem--cert">
+          <table class="tabela tabela--cert" id="tabCert" aria-labelledby="tCert">
+            <thead><tr>
+              <th scope="col" class="num col-n">#</th>
+              <th scope="col" data-ord="local"><button type="button" class="ordenar">Localidade</button></th>
+              <th scope="col" data-ord="escola"><button type="button" class="ordenar">Escola</button></th>
+              <th scope="col" data-ord="curso"><button type="button" class="ordenar">Curso</button></th>
+              <th scope="col" data-ord="ini"><button type="button" class="ordenar">Conclusões</button></th>
+              <th scope="col" data-ord="n" class="num"><button type="button" class="ordenar">Certificados</button></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="paginacao">
+          <span id="certPag" aria-live="polite"></span>
+          <button type="button" class="btn btn--sec btn--sm btn--quad" id="certAnt" aria-label="Página anterior">‹</button>
+          <button type="button" class="btn btn--sec btn--sm btn--quad" id="certProx" aria-label="Próxima página">›</button>
         </div>
       </div>
     </section>
