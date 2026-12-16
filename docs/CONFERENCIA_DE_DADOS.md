@@ -1,13 +1,13 @@
 # Conferência dos dados — Carreta Digital
 
-_Gerado automaticamente por `scripts/atualizar_dados.py` em 16/12/2026 19:21. Este arquivo é público: contém apenas contagens, sem dados pessoais._
+_Gerado automaticamente por `scripts/atualizar_dados.py` em 16/12/2026 20:05. Este arquivo é público: contém apenas contagens, sem dados pessoais._
 
 ## 1. Totais gerais
 
 | Indicador | Valor | Como é contado |
 |---|---:|---|
-| Registros (certificados) na base | 25.069 | 1 linha da aba = 1 conclusão de curso |
-| Estudantes únicos (estimativa) | 23.465 | CPF + primeiro nome; sem CPF válido, nome + data de nascimento |
+| Registros (certificados) na base | 25.066 | 1 linha da aba = 1 conclusão de curso |
+| Estudantes únicos (estimativa) | 23.463 | CPF + primeiro nome; sem CPF válido, nome + data de nascimento |
 | Estados + DF | 10 | UF da coluna ESTADO |
 | Municípios (DF contado como Brasília) | 24 | o DF não tem municípios; todas as RAs = Brasília |
 | Regiões Administrativas do DF | 9 | bairros do mesmo RA somados (ex.: Asa Norte e Asa Sul = Plano Piloto) |
@@ -24,7 +24,7 @@ _Gerado automaticamente por `scripts/atualizar_dados.py` em 16/12/2026 19:21. Es
 
 | Recorte | Certificados | Estudantes únicos | Primeira conclusão | Última conclusão |
 |---|---:|---:|---|---|
-| 1º ano | 8.782 | 8.297 | 27/09/2024 | 18/07/2025 |
+| 1º ano | 8.779 | 8.295 | 27/09/2024 | 18/07/2025 |
 | 2º ano | 10.062 | 9.645 | 24/10/2025 | 12/06/2026 |
 | 3º ano | 6.225 | 5.557 | 19/06/2026 | 13/11/2026 |
 
@@ -32,19 +32,19 @@ _Gerado automaticamente por `scripts/atualizar_dados.py` em 16/12/2026 19:21. Es
 
 | Até | Certificados | Estudantes únicos | Escolas/locais | Municípios | UFs |
 |---|---:|---:|---:|---:|---:|
-| 31/12/2024 | 1.959 | 1.847 | 10 | 2 | 2 |
-| 18/07/2025 | 8.782 | 8.297 | 36 | 5 | 5 |
-| 31/12/2025 | 10.181 | 9.689 | 49 | 7 | 6 |
-| 12/06/2026 | 18.844 | 17.938 | 121 | 19 | 9 |
-| 13/11/2026 | 25.069 | 23.465 | 149 | 24 | 10 |
+| 31/12/2024 | 1.959 | 1.846 | 10 | 2 | 2 |
+| 18/07/2025 | 8.779 | 8.295 | 36 | 5 | 5 |
+| 31/12/2025 | 10.178 | 9.687 | 49 | 7 | 6 |
+| 12/06/2026 | 18.841 | 17.936 | 121 | 19 | 9 |
+| 13/11/2026 | 25.066 | 23.463 | 149 | 24 | 10 |
 
 ## 3. Por estado
 
 | Região | Estado | Certificados |
 |---|---|---:|
 | Centro-Oeste | Distrito Federal | 2.775 |
-| Centro-Oeste | Mato Grosso do Sul | 4.375 |
-| Nordeste | Maranhão | 5.515 |
+| Centro-Oeste | Mato Grosso do Sul | 4.374 |
+| Nordeste | Maranhão | 5.513 |
 | Nordeste | Paraíba | 351 |
 | Nordeste | Pernambuco | 3.988 |
 | Nordeste | Piauí | 65 |
@@ -53,7 +53,7 @@ _Gerado automaticamente por `scripts/atualizar_dados.py` em 16/12/2026 19:21. Es
 | Sul | Rio Grande do Sul | 3.288 |
 | Sul | Santa Catarina | 462 |
 
-**Total: 25.069**
+**Total: 25.066**
 
 ## 4. Por município / Região Administrativa
 
@@ -73,11 +73,11 @@ _Gerado automaticamente por `scripts/atualizar_dados.py` em 16/12/2026 19:21. Es
 | MA | Codó | — | — | 1.092 | 24/10/2025 a 13/02/2026 |
 | MA | Santa Inês | — | — | 552 | 20/03/2026 a 17/04/2026 |
 | MA | São José de Ribamar | — | — | 492 | 19/06/2026 a 28/08/2026 |
-| MA | São Luís | — | — | 3.314 | 21/02/2025 a 02/10/2026 |
+| MA | São Luís | — | — | 3.312 | 21/02/2025 a 02/10/2026 |
 | MA | Timbiras | — | — | 65 | 06/02/2026 a 13/02/2026 |
 | MS | Amambai | — | — | 384 | 16/01/2026 a 13/03/2026 |
 | MS | Aquidauana | — | — | 794 | 20/03/2026 a 01/05/2026 |
-| MS | Campo Grande | — | — | 2.185 | 01/11/2024 a 06/02/2026 |
+| MS | Campo Grande | — | — | 2.184 | 01/11/2024 a 06/02/2026 |
 | MS | Três Lagoas | — | — | 1.012 | 08/05/2026 a 17/07/2026 |
 | PB | Barra de Santana | — | — | 256 | 25/09/2026 a 23/10/2026 |
 | PB | Campina Grande | — | — | 95 | 21/08/2026 a 18/09/2026 |
@@ -98,8 +98,8 @@ _Gerado automaticamente por `scripts/atualizar_dados.py` em 16/12/2026 19:21. Es
 
 | Curso | Certificados |
 |---|---:|
-| Montagem e Configuração de Computadores de Alto Desempenho (PC GAMER) | 8.466 |
-| Robótica | 6.506 |
+| Montagem e Configuração de Computadores de Alto Desempenho (PC GAMER) | 8.464 |
+| Robótica | 6.505 |
 | Manutenção de Celulares | 5.490 |
 | Desenvolvimento de Jogos | 3.513 |
 | Programação | 903 |
@@ -112,7 +112,7 @@ _Gerado automaticamente por `scripts/atualizar_dados.py` em 16/12/2026 19:21. Es
 - **Possíveis duplicados:** 0 grupos com o mesmo nome, curso, escola e data de conclusão (0 linhas a mais). Linhas da planilha: nenhuma. Eles **estão contados** no dashboard; ao apagar as linhas repetidas na planilha, o número se ajusta na próxima atualização.
 - **Região diferente do estado:** 0 linhas. O dashboard usa a região oficial do IBGE da UF.
 - **Mesmo nome de escola em municípios diferentes** (contadas separadamente): BANDEIRA TRIBUZZI (Santa Inês/MA, São José de Ribamar/MA); COMUNIDADE (Paracambi/RJ, Santa Inês/MA); EMEF OLAVO BILAC (Rio Grande/RS, São José de Ribamar/MA); GOVERNO DO BRASIL NA RUA (Campo Grande/MS, Teresina/PI)
-- **Campos não informados** ("Incompleto" ou vazio): Sexo: 256; Raça/cor: 704; Idade: 1.302; Série: 820; PcD: 5.215.
+- **Campos não informados** ("Incompleto" ou vazio): Sexo: 256; Raça/cor: 704; Idade: 1.302; Série: 820; PcD: 5.213.
 
 
 ## 7. Regiões Administrativas do DF usadas
