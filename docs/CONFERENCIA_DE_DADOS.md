@@ -1,13 +1,13 @@
 # Conferência dos dados — Carreta Digital
 
-_Gerado automaticamente por `scripts/atualizar_dados.py` em 07/12/2026 22:38. Este arquivo é público: contém apenas contagens, sem dados pessoais._
+_Gerado automaticamente por `scripts/atualizar_dados.py` em 16/12/2026 15:27. Este arquivo é público: contém apenas contagens, sem dados pessoais._
 
 ## 1. Totais gerais
 
 | Indicador | Valor | Como é contado |
 |---|---:|---|
 | Registros (certificados) na base | 25.440 | 1 linha da aba = 1 conclusão de curso |
-| Estudantes únicos (estimativa) | 23.536 | CPF + primeiro nome; sem CPF válido, nome + data de nascimento |
+| Estudantes únicos (estimativa) | 23.534 | CPF + primeiro nome; sem CPF válido, nome + data de nascimento |
 | Estados + DF | 10 | UF da coluna ESTADO |
 | Municípios (DF contado como Brasília) | 24 | o DF não tem municípios; todas as RAs = Brasília |
 | Regiões Administrativas do DF | 9 | bairros do mesmo RA somados (ex.: Asa Norte e Asa Sul = Plano Piloto) |
@@ -24,19 +24,19 @@ _Gerado automaticamente por `scripts/atualizar_dados.py` em 07/12/2026 22:38. Es
 
 | Recorte | Certificados | Estudantes únicos | Primeira conclusão | Última conclusão |
 |---|---:|---:|---|---|
-| 1º ano | 8.915 | 8.341 | 27/09/2024 | 18/07/2025 |
+| 1º ano | 8.915 | 8.340 | 27/09/2024 | 18/07/2025 |
 | 2º ano | 10.084 | 9.663 | 24/10/2025 | 12/06/2026 |
-| 3º ano | 6.441 | 5.567 | 19/06/2026 | 13/11/2026 |
+| 3º ano | 6.441 | 5.566 | 19/06/2026 | 13/11/2026 |
 
 ### Acumulado até cada data (para comparar com relatórios e com o dashboard antigo)
 
 | Até | Certificados | Estudantes únicos | Escolas/locais | Municípios | UFs |
 |---|---:|---:|---:|---:|---:|
 | 31/12/2024 | 1.964 | 1.847 | 10 | 2 | 2 |
-| 18/07/2025 | 8.915 | 8.341 | 36 | 5 | 5 |
-| 31/12/2025 | 10.314 | 9.733 | 49 | 7 | 6 |
-| 12/06/2026 | 18.999 | 18.000 | 121 | 19 | 9 |
-| 13/11/2026 | 25.440 | 23.536 | 149 | 24 | 10 |
+| 18/07/2025 | 8.915 | 8.340 | 36 | 5 | 5 |
+| 31/12/2025 | 10.314 | 9.732 | 49 | 7 | 6 |
+| 12/06/2026 | 18.999 | 17.999 | 121 | 19 | 9 |
+| 13/11/2026 | 25.440 | 23.534 | 149 | 24 | 10 |
 
 ## 3. Por estado
 
@@ -112,7 +112,7 @@ _Gerado automaticamente por `scripts/atualizar_dados.py` em 07/12/2026 22:38. Es
 - **Possíveis duplicados:** 3 grupos com o mesmo nome, curso, escola e data de conclusão (3 linhas a mais). Linhas da planilha: 11246/11329, 20458/20466, 24615/24616. Eles **estão contados** no dashboard; ao apagar as linhas repetidas na planilha, o número se ajusta na próxima atualização.
 - **Região diferente do estado:** 0 linhas. O dashboard usa a região oficial do IBGE da UF.
 - **Mesmo nome de escola em municípios diferentes** (contadas separadamente): BANDEIRA TRIBUZZI (Santa Inês/MA, São José de Ribamar/MA); COMUNIDADE (Paracambi/RJ, Santa Inês/MA); EMEF OLAVO BILAC (Rio Grande/RS, São José de Ribamar/MA); GOVERNO DO BRASIL NA RUA (Campo Grande/MS, Teresina/PI)
-- **Campos não informados** ("Incompleto" ou vazio): Sexo: 258; Raça/cor: 708; Idade: 1.300; Série: 824; PcD: 5.230.
+- **Campos não informados** ("Incompleto" ou vazio): Sexo: 258; Raça/cor: 708; Idade: 1.309; Série: 824; PcD: 5.230.
 
 
 ## 7. Regiões Administrativas do DF usadas
