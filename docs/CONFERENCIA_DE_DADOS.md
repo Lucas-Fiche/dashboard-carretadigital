@@ -1,13 +1,13 @@
 # Conferência dos dados — Carreta Digital
 
-_Gerado automaticamente por `scripts/atualizar_dados.py` em 17/12/2026 12:50. Este arquivo é público: contém apenas contagens, sem dados pessoais._
+_Gerado automaticamente por `scripts/atualizar_dados.py` em 18/12/2026 12:47. Este arquivo é público: contém apenas contagens, sem dados pessoais._
 
 ## 1. Totais gerais
 
 | Indicador | Valor | Como é contado |
 |---|---:|---|
 | Registros (certificados) na base | 25.066 | 1 linha da aba = 1 conclusão de curso |
-| Estudantes únicos (estimativa) | 23.436 | CPF + primeiro nome; sem CPF válido, nome + data de nascimento |
+| Estudantes únicos (estimativa) | 23.437 | CPF + primeiro nome; sem CPF válido, nome + data de nascimento |
 | Estados + DF | 10 | UF da coluna ESTADO |
 | Municípios (DF contado como Brasília) | 24 | o DF não tem municípios; todas as RAs = Brasília |
 | Regiões Administrativas do DF | 9 | bairros do mesmo RA somados (ex.: Asa Norte e Asa Sul = Plano Piloto) |
@@ -25,7 +25,7 @@ _Gerado automaticamente por `scripts/atualizar_dados.py` em 17/12/2026 12:50. Es
 | Recorte | Certificados | Estudantes únicos | Primeira conclusão | Última conclusão |
 |---|---:|---:|---|---|
 | 1º ano | 8.779 | 8.273 | 27/09/2024 | 18/07/2025 |
-| 2º ano | 10.062 | 9.642 | 24/10/2025 | 12/06/2026 |
+| 2º ano | 10.062 | 9.643 | 24/10/2025 | 12/06/2026 |
 | 3º ano | 6.225 | 5.555 | 19/06/2026 | 13/11/2026 |
 
 ### Acumulado até cada data (para comparar com relatórios e com o dashboard antigo)
@@ -35,8 +35,8 @@ _Gerado automaticamente por `scripts/atualizar_dados.py` em 17/12/2026 12:50. Es
 | 31/12/2024 | 1.959 | 1.844 | 10 | 2 | 2 |
 | 18/07/2025 | 8.779 | 8.273 | 36 | 5 | 5 |
 | 31/12/2025 | 10.178 | 9.664 | 49 | 7 | 6 |
-| 12/06/2026 | 18.841 | 17.911 | 121 | 19 | 9 |
-| 13/11/2026 | 25.066 | 23.436 | 149 | 24 | 10 |
+| 12/06/2026 | 18.841 | 17.912 | 121 | 19 | 9 |
+| 13/11/2026 | 25.066 | 23.437 | 149 | 24 | 10 |
 
 ## 3. Por estado
 
